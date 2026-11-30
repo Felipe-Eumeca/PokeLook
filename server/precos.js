@@ -10,6 +10,7 @@
 const H = 3600_000;
 const TTL_PRECO = 12 * H, TTL_SEM_PRECO = 6 * H, TTL_CAMBIO = 6 * H;
 const MAX_CACHE = 20_000, LOTE = 40;
+const PRAZO_MS = 11_000; // a função da Vercel tem 15 s
 // Cotação de reserva (só se as duas fontes de câmbio falharem); a resposta avisa quando ela é usada.
 const CAMBIO_RESERVA = { USD: 5.4, EUR: 6.2 };
 // Ordem das versões do TCGplayer: a comum primeiro; reverse holo só se for a única.
@@ -50,9 +51,9 @@ export function criarPrecos({ fetch: f = globalThis.fetch, apiKey = '' } = {}) {
   const cache = new Map(); // id -> { t, p (preço na moeda de origem) | null }
   let cambio = null, cambioPromessa = null;
 
-  async function json(url, headers = {}) {
-    const r = await f(url, { headers: { Accept: 'application/json', ...headers }, signal: AbortSignal.timeout(9_000) });
-    if (!r.ok) throw new Error(`${new URL(url).hostname} ${r.status}`);
+  async function json(url, headers = {}, ms = 9_000) {
+    const r = await f(url, { headers: { Accept: 'application/json', ...headers }, signal: AbortSignal.timeout(ms) });
+    if (!r.ok) { const e = new Error(`${new URL(url).hostname} ${r.status}`); e.status = r.status; throw e; }
     return r.json();
   }
 
@@ -79,14 +80,38 @@ export function criarPrecos({ fetch: f = globalThis.fetch, apiKey = '' } = {}) {
     return { ...CAMBIO_RESERVA, fonte: 'reserva', em: null };
   }
 
-  async function buscarLote(ids) {
-    const q = ids.map(id => `id:"${id}"`).join(' OR ');
-    const url = `https://api.pokemontcg.io/v2/cards?q=${encodeURIComponent(q)}&select=id,tcgplayer,cardmarket&pageSize=${LOTE}`;
-    const j = await json(url, apiKey ? { 'X-Api-Key': apiKey } : {});
-    const achadas = new Map((j?.data || []).map(c => [c.id, c]));
-    const t = Date.now();
-    for (const id of ids) cache.set(id, { t, p: escolherPreco(achadas.get(id)) });
-    if (cache.size > MAX_CACHE) for (const k of [...cache.keys()].slice(0, cache.size - MAX_CACHE)) cache.delete(k);
+  const guardar = (id, carta) => {
+    cache.set(id, { t: Date.now(), p: escolherPreco(carta) });
+    if (cache.size > MAX_CACHE) cache.delete(cache.keys().next().value);
+  };
+  const espera = ms => new Promise(r => setTimeout(r, ms));
+  const cab = () => (apiKey ? { 'X-Api-Key': apiKey } : {});
+
+  // 1º tenta a busca em lote; se a busca da pokemontcg.io falhar (ela às vezes responde 500/502 enquanto
+  // a consulta carta a carta funciona), busca uma por uma, 6 por vez, com uma segunda tentativa, até o prazo. Devolve os ids que ficaram sem resposta.
+  async function buscarLote(ids, prazo) {
+    try {
+      const q = ids.map(id => `id:"${id}"`).join(' OR ');
+      const j = await json(`https://api.pokemontcg.io/v2/cards?q=${encodeURIComponent(q)}&select=id,tcgplayer,cardmarket&pageSize=${LOTE}`, cab(), 6_000);
+      const achadas = new Map((j?.data || []).map(c => [c.id, c]));
+      for (const id of ids) guardar(id, achadas.get(id));
+      return [];
+    } catch (e) { console.warn('[precos] busca em lote:', e.message); }
+    const fila = [...ids], faltaram = [], tentou = new Set();
+    const trabalhador = async () => {
+      for (let id; (id = fila.shift()) !== undefined;) {
+        const resta = prazo - Date.now();
+        if (resta < 1_500) { faltaram.push(id); continue; }
+        try { guardar(id, (await json(`https://api.pokemontcg.io/v2/cards/${encodeURIComponent(id)}`, cab(), Math.min(5_000, resta)))?.data); }
+        catch (e) {
+          if (e.status === 404) guardar(id, null);
+          else if (!tentou.has(id) && (!e.status || e.status >= 500 || e.status === 429)) { tentou.add(id); fila.push(id); await espera(300); } // uma segunda tentativa no fim da fila
+          else { faltaram.push(id); console.warn('[precos] carta', id, e.message); }
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(6, ids.length) }, trabalhador));
+    return faltaram;
   }
 
   const valido = e => e && Date.now() - e.t < (e.p ? TTL_PRECO : TTL_SEM_PRECO);
@@ -96,8 +121,9 @@ export function criarPrecos({ fetch: f = globalThis.fetch, apiKey = '' } = {}) {
     const unicos = [...new Set(ids)].filter(id => ID_VALIDO.test(id));
     const buscar = unicos.filter(id => !valido(cache.get(id)));
     const lotes = []; for (let i = 0; i < buscar.length; i += LOTE) lotes.push(buscar.slice(i, i + LOTE));
-    const [cb, ...res] = await Promise.all([obterCambio(), ...lotes.map(l => buscarLote(l).then(() => true, e => (console.warn('[precos] pokemontcg.io:', e.message), false)))]);
-    const faltaram = lotes.filter((_, i) => !res[i]).flat();
+    const prazo = Date.now() + PRAZO_MS;
+    const [cb, ...res] = await Promise.all([obterCambio(), ...lotes.map(l => buscarLote(l, prazo))]);
+    const faltaram = res.flat();
     const cartas = {};
     for (const id of unicos) { const e = cache.get(id); if (e) cartas[id] = emReais(e.p, cb); }
     return { cambio: { USD: cb.USD, EUR: cb.EUR, fonte: cb.fonte, em: cb.em }, cartas, faltaram };
