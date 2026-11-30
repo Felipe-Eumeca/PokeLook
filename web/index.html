@@ -368,6 +368,40 @@ ol.flow li::marker{font:400 20px var(--f-display);color:var(--ok)}
   </div>
 </main>
 
+<main id="view-trainers" hidden>
+  <div id="tr-home" class="stack">
+    <section class="panel" aria-labelledby="h-tr">
+      <h2 id="h-tr">Treinadores</h2>
+      <p class="muted small">Ache outros colecionadores pelo nome de treinador e veja o binder deles.</p>
+      <form class="tr-busca" id="tr-form" role="search">
+        <label class="sr" for="tr-q">Nome de treinador</label><input id="tr-q" type="search" placeholder="Nome de treinador" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
+        <button class="btn primary" type="submit">Buscar</button>
+      </form>
+      <p class="small muted" id="tr-hint" aria-live="polite"></p>
+      <ul class="tr-lista" id="tr-lista"></ul>
+    </section>
+    <section class="panel" id="tr-me" aria-labelledby="h-tr-me"></section>
+  </div>
+
+  <div id="tr-view" class="stack" hidden>
+    <section class="panel">
+      <div class="tr-topo"><button class="btn" type="button" id="tr-back">◂ Voltar</button><button class="btn" type="button" id="tr-share">Compartilhar</button></div>
+      <h2 class="tr-arroba" id="tr-nome-v"></h2>
+      <p class="small muted" id="tr-status" role="status"></p>
+    </section>
+    <section class="panel" id="tr-cover-p" aria-label="Capa do binder">
+      <div class="cover" id="tr-cover" role="img"><div class="cover-spine" aria-hidden="true"><i></i><i></i><i></i></div><div class="cover-plate" id="tr-plate"></div><div id="tr-stickers"></div></div>
+      <p class="small muted center" id="tr-count"></p>
+    </section>
+    <section class="panel" id="tr-pages" aria-label="Páginas do binder">
+      <span class="pg-label" id="tr-pglabel" aria-live="polite"></span>
+      <div class="binder-page" id="tr-page"><div class="pocket-grid" id="tr-grid"></div></div>
+      <div class="pager"><button class="btn icon" type="button" id="tr-prev" aria-label="Página anterior"></button><div class="dots" id="tr-dots"></div><button class="btn icon" type="button" id="tr-next" aria-label="Próxima página"></button></div>
+      <div class="bd-detail" id="tr-detail" aria-live="polite"></div>
+    </section>
+  </div>
+</main>
+
 <main id="view-about" hidden>
   <section class="panel">
     <h2>Como o protótipo funciona</h2>
@@ -398,6 +432,7 @@ ol.flow li::marker{font:400 20px var(--f-display);color:var(--ok)}
 <nav class="tabs" role="tablist">
   <button role="tab" aria-selected="true" data-view="scan"><svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M0 0h3v1h-3zM13 0h3v1h-3zM0 1h1v1h-1zM15 1h1v1h-1zM0 2h1v1h-1zM15 2h1v1h-1zM0 7h16v1h-16zM0 12h1v1h-1zM15 12h1v1h-1zM0 13h1v1h-1zM15 13h1v1h-1zM0 14h3v1h-3zM13 14h3v1h-3z"/></svg>Escanear</button>
   <button role="tab" aria-selected="false" data-view="coll"><svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M0 2h16v1h-16zM0 3h1v1h-1zM15 3h1v1h-1zM0 4h1v1h-1zM2 4h5v1h-5zM9 4h5v1h-5zM15 4h1v1h-1zM0 5h1v1h-1zM2 5h5v1h-5zM9 5h5v1h-5zM15 5h1v1h-1zM0 6h1v1h-1zM2 6h5v1h-5zM9 6h5v1h-5zM15 6h1v1h-1zM0 7h1v1h-1zM15 7h1v1h-1zM0 8h1v1h-1zM2 8h5v1h-5zM9 8h5v1h-5zM15 8h1v1h-1zM0 9h1v1h-1zM2 9h5v1h-5zM9 9h5v1h-5zM15 9h1v1h-1zM0 10h1v1h-1zM2 10h5v1h-5zM9 10h5v1h-5zM15 10h1v1h-1zM0 11h1v1h-1zM15 11h1v1h-1zM0 12h16v1h-16z"/></svg>Coleção</button>
+  <button role="tab" aria-selected="false" data-view="trainers"><svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M3 3h3v1h-3zM2 4h1v3h-1zM6 4h1v3h-1zM3 7h3v1h-3zM2 10h4v1h-4zM1 11h1v3h-1zM1 14h5v1h-5zM10 1h3v1h-3zM9 2h1v3h-1zM13 2h1v3h-1zM10 5h3v1h-3zM9 8h5v1h-5zM8 9h1v1h-1zM14 9h1v1h-1zM7 10h1v4h-1zM15 10h1v4h-1zM7 14h9v1h-9z"/></svg>Treinadores</button>
   <button role="tab" aria-selected="false" data-view="about"><svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M5 0h6v1h-6zM3 1h2v1h-2zM11 1h2v1h-2zM2 2h1v1h-1zM13 2h1v1h-1zM1 3h1v1h-1zM7 3h2v1h-2zM14 3h1v1h-1zM1 4h1v1h-1zM7 4h2v1h-2zM14 4h1v1h-1zM0 5h1v1h-1zM15 5h1v1h-1zM0 6h1v1h-1zM7 6h2v1h-2zM15 6h1v1h-1zM0 7h1v1h-1zM7 7h2v1h-2zM15 7h1v1h-1zM0 8h1v1h-1zM7 8h2v1h-2zM15 8h1v1h-1zM0 9h1v1h-1zM7 9h2v1h-2zM15 9h1v1h-1zM1 10h1v1h-1zM7 10h2v1h-2zM14 10h1v1h-1zM1 11h1v1h-1zM14 11h1v1h-1zM2 12h1v1h-1zM13 12h1v1h-1zM3 13h2v1h-2zM11 13h2v1h-2zM5 14h6v1h-6z"/></svg>Como funciona</button>
 </nav>
 </div>
@@ -1307,7 +1342,7 @@ $('#form-manual').onsubmit = async e => {
   const id = identify(nm, nb, null, null);
   await showResult(id, null); $('#result').scrollIntoView({ behavior: 'smooth' });
 };
-document.querySelectorAll('nav.tabs button').forEach(b => b.onclick = () => { document.querySelectorAll('nav.tabs button').forEach(x => x.setAttribute('aria-selected', x === b)); ['scan', 'coll', 'about'].forEach(v => $(`#view-${v}`).hidden = v !== b.dataset.view); if (b.dataset.view === 'coll') renderColl(); window.scrollTo(0, 0); });
+document.querySelectorAll('nav.tabs button').forEach(b => b.onclick = () => { const tabs = [...document.querySelectorAll('nav.tabs button')]; tabs.forEach(x => x.setAttribute('aria-selected', x === b)); tabs.forEach(x => $(`#view-${x.dataset.view}`).hidden = x !== b); if (b.dataset.view === 'coll') renderColl(); window.scrollTo(0, 0); window.dispatchEvent(new CustomEvent('pokelook:view', { detail: { view: b.dataset.view } })); });
 
 // Abre já com a carta de exemplo processada, para mostrar o pipeline funcionando.
 DB.ready.then(() => { renderColl(); }).catch(() => status('Não consegui carregar a base de cartas.', false));
@@ -1315,4 +1350,5 @@ runPipeline(sampleCard(), 'EXEMPLO SINTÉTICO');
 </script>
 
 <script src="conta.js" defer></script>
+<script src="treinadores.js" defer></script>
 </body></html>
