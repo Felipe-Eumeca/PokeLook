@@ -84,10 +84,11 @@ export function criarPrecos({ fetch: f = globalThis.fetch, apiKey = '' } = {}) {
     cache.set(id, { t: Date.now(), p: escolherPreco(carta) });
     if (cache.size > MAX_CACHE) cache.delete(cache.keys().next().value);
   };
+  const espera = ms => new Promise(r => setTimeout(r, ms));
   const cab = () => (apiKey ? { 'X-Api-Key': apiKey } : {});
 
   // 1º tenta a busca em lote; se a busca da pokemontcg.io falhar (ela às vezes responde 500/502 enquanto
-  // a consulta carta a carta funciona), busca uma por uma, 8 por vez, até o prazo. Devolve os ids que ficaram sem resposta.
+  // a consulta carta a carta funciona), busca uma por uma, 6 por vez, com uma segunda tentativa, até o prazo. Devolve os ids que ficaram sem resposta.
   async function buscarLote(ids, prazo) {
     try {
       const q = ids.map(id => `id:"${id}"`).join(' OR ');
@@ -96,16 +97,20 @@ export function criarPrecos({ fetch: f = globalThis.fetch, apiKey = '' } = {}) {
       for (const id of ids) guardar(id, achadas.get(id));
       return [];
     } catch (e) { console.warn('[precos] busca em lote:', e.message); }
-    const fila = [...ids], faltaram = [];
+    const fila = [...ids], faltaram = [], tentou = new Set();
     const trabalhador = async () => {
       for (let id; (id = fila.shift()) !== undefined;) {
         const resta = prazo - Date.now();
         if (resta < 1_500) { faltaram.push(id); continue; }
         try { guardar(id, (await json(`https://api.pokemontcg.io/v2/cards/${encodeURIComponent(id)}`, cab(), Math.min(5_000, resta)))?.data); }
-        catch (e) { if (e.status === 404) guardar(id, null); else { faltaram.push(id); console.warn('[precos] carta', id, e.message); } }
+        catch (e) {
+          if (e.status === 404) guardar(id, null);
+          else if (!tentou.has(id) && (!e.status || e.status >= 500 || e.status === 429)) { tentou.add(id); fila.push(id); await espera(300); } // uma segunda tentativa no fim da fila
+          else { faltaram.push(id); console.warn('[precos] carta', id, e.message); }
+        }
       }
     };
-    await Promise.all(Array.from({ length: Math.min(8, ids.length) }, trabalhador));
+    await Promise.all(Array.from({ length: Math.min(6, ids.length) }, trabalhador));
     return faltaram;
   }
 

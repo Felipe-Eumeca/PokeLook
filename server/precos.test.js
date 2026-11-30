@@ -10,7 +10,7 @@ const CARTAS = {
   'sm1-1': { id: 'sm1-1' },
 };
 
-function falsoFetch({ cambioFalha = false, cartasFalha = false, buscaFalha = false } = {}) {
+function falsoFetch({ cambioFalha = false, cartasFalha = false, buscaFalha = false, instavel = new Set() } = {}) {
   const chamadas = [];
   const f = async url => {
     chamadas.push(url);
@@ -20,6 +20,7 @@ function falsoFetch({ cambioFalha = false, cartasFalha = false, buscaFalha = fal
     if (url.includes('pokemontcg')) {
       if (cartasFalha) return { ok: false, status: 504 };
       const um = new URL(url).pathname.match(/^\/v2\/cards\/(.+)$/);
+      if (um && instavel.delete(decodeURIComponent(um[1]))) return { ok: false, status: 502 };
       if (um) { const c = CARTAS[decodeURIComponent(um[1])]; return c ? ok({ data: c }) : { ok: false, status: 404 }; }
       if (buscaFalha) return { ok: false, status: 500 };
       const q = decodeURIComponent(new URL(url).searchParams.get('q'));
@@ -73,4 +74,10 @@ test('se a busca em lote falha, busca carta por carta', async () => {
   assert.equal(r.cartas['base1-4'].medio, 4773.25); assert.equal(r.cartas['sv1-1'].variante, 'normal');
   assert.equal(r.cartas['nao-existe'], null, '404 vira carta sem preço'); assert.deepEqual(r.faltaram, []);
   assert.equal(chamadas.filter(u => /\/v2\/cards\//.test(u)).length, 3);
+});
+
+test('carta que falha uma vez é tentada de novo', async () => {
+  const { f } = falsoFetch({ buscaFalha: true, instavel: new Set(['base1-4']) });
+  const r = await criarPrecos({ fetch: f }).precos(['base1-4', 'sv1-1']);
+  assert.equal(r.cartas['base1-4'].medio, 4773.25); assert.deepEqual(r.faltaram, []);
 });
