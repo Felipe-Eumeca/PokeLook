@@ -136,8 +136,10 @@ dl.kv dt{color:var(--muted)} dl.kv dd{margin:0;font-variant-numeric:tabular-nums
 .attack{border-top:2px dashed var(--line);padding-top:8px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px}
 .attack b{font-weight:800} .attack .dmg{font:400 26px var(--f-display);text-align:right;color:var(--edge)}
 .attack .txt{grid-column:1/-1;font-size:13.5px;color:var(--muted)}
+.lang{display:inline-block;font-size:10.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:1px 6px;border-radius:6px;border:2px solid var(--line);color:var(--muted);vertical-align:1px}
 .cost{display:inline-flex;gap:2px;margin-right:6px;vertical-align:-2px}
 .cost i{width:13px;height:13px;border-radius:50%;display:inline-block;border:2px solid var(--edge);box-sizing:border-box}
+.txt .cost,p .cost{margin:0 1px}
 .dex{display:grid;grid-template-columns:120px minmax(0,1fr);gap:14px;align-items:start}
 .sprite{width:120px;height:120px;background-repeat:no-repeat;image-rendering:pixelated;background-color:var(--surface-2);border-radius:10px;border:var(--bw) solid var(--edge);box-sizing:content-box}
 .stats{display:grid;grid-template-columns:max-content 34px minmax(0,1fr);gap:5px 8px;align-items:center;font-size:13.5px}
@@ -411,9 +413,9 @@ ol.flow li::marker{font:400 20px var(--f-display);color:var(--ok)}
       <li><b>Bordas.</b> Gradiente de Sobel, limiar de Otsu e dilatação 3×3.</li>
       <li><b>Segmentação.</b> Transformada de Hough acha as retas mais fortes; dois pares quase paralelos e perpendiculares, com proporção de carta e bem apoiados nas bordas, dão os 4 cantos. Se falhar, usa o preenchimento do fundo e o maior componente conectado.</li>
       <li><b>Correção de perspectiva.</b> Homografia (8 parâmetros) leva os 4 cantos para um retângulo 63×88 mm, com interpolação bilinear.</li>
-      <li><b>Regiões de interesse.</b> Faixa do nome, PS no canto superior direito e rodapé, ampliados 3×; o nome é lido em duas versões (realçada e binarizada por Otsu) e fica a melhor. Cor predominante do corpo da carta.</li>
-      <li><b>OCR.</b> Tesseract (LSTM) lê o nome, o PS e o rodapé (“MEW EN 025/165”, “MEP EN 022”).</li>
-      <li><b>Identificação.</b> Nome comparado por distância de Levenshtein com 20.955 cartas; número, código ou total da coleção e PS confirmam a versão exata.</li>
+      <li><b>Regiões de interesse.</b> Faixa do nome e rodapé, ampliados 3×; o nome é lido em duas versões (realçada e binarizada por Otsu) e fica a melhor. Cor predominante do corpo da carta.</li>
+      <li><b>OCR.</b> Tesseract (LSTM) lê o nome e, no rodapé, só os números (“025/165”, “022”).</li>
+      <li><b>Identificação.</b> Nome comparado por distância de Levenshtein com 20.955 cartas; o número e o total da coleção confirmam a versão exata, e os nomes dos ataques desempatam versões parecidas.</li>
       <li><b>Consulta.</b> Dados da carta, da coleção e da Pokédex vêm de bases abertas embutidas no app.</li>
     </ol>
   </section>
@@ -421,6 +423,7 @@ ol.flow li::marker{font:400 20px var(--f-display);color:var(--ok)}
     <h2>Fontes de dados</h2>
     <dl class="kv small">
       <dt>Cartas</dt><dd>pokemon-tcg-data (PokemonTCG, GitHub) mais promos MEP e SVP do TCGdex, 178 coleções até <span id="last-set">—</span></dd>
+      <dt>Textos em português</dt><dd>Nomes, ataques, habilidades e efeitos oficiais em português do TCGdex (cards-database, GitHub). Coleções antigas sem versão em português usam o mesmo golpe ou a mesma frase já traduzidos em outra carta; o que não tem tradução oficial aparece com a etiqueta “em inglês”.</dd>
       <dt>Pokédex</dt><dd>PokeAPI (CSV oficial do projeto). A PokeAPI não tem textos em português, então a categoria e a descrição foram traduzidas para o português a partir do texto oficial em espanhol (tradução nossa, não oficial).</dd>
       <dt>Imagens</dt><dd>Sprites do PokeAPI/sprites</dd>
       <dt>OCR</dt><dd>Tesseract.js 5.1.1, modelo “eng”</dd>
@@ -471,9 +474,15 @@ const TYPE_PT = { Grass: 'Planta', Fire: 'Fogo', Water: 'Água', Lightning: 'El�
 const TYPE_COLOR = { Grass: '#3f9b4a', Fire: '#d9472b', Water: '#2f7fd0', Lightning: '#d9a400', Psychic: '#9b4fb8', Fighting: '#b0642c', Darkness: '#2f3a44', Metal: '#7d8a96', Fairy: '#d65c9c', Dragon: '#a0862a', Colorless: '#9aa1a8' };
 const DEX_TYPE_PT = { normal: 'Normal', fire: 'Fogo', water: 'Água', grass: 'Planta', electric: 'Elétrico', ice: 'Gelo', fighting: 'Lutador', poison: 'Venenoso', ground: 'Terrestre', flying: 'Voador', psychic: 'Psíquico', bug: 'Inseto', rock: 'Pedra', ghost: 'Fantasma', dragon: 'Dragão', dark: 'Sombrio', steel: 'Aço', fairy: 'Fada' };
 const DEX_TYPE_COLOR = { normal: '#9a9a78', fire: '#e0672b', water: '#4f86e0', grass: '#5fae3e', electric: '#d9b000', ice: '#5fbcbc', fighting: '#b5352b', poison: '#9440a0', ground: '#c9a24f', flying: '#8a7ad8', psychic: '#e5507a', bug: '#93a51d', rock: '#a89238', ghost: '#6a559a', dragon: '#6a3de8', dark: '#6a5446', steel: '#8f8fb0', fairy: '#d97fa0' };
-const RARITY_PT = { 'Common': 'Comum', 'Uncommon': 'Incomum', 'Rare': 'Rara', 'Rare Holo': 'Rara Holo', 'Double Rare': 'Rara Dupla', 'Ultra Rare': 'Ultra Rara', 'Illustration Rare': 'Rara Ilustrada', 'Special Illustration Rare': 'Rara Ilustrada Especial', 'Hyper Rare': 'Hiper Rara', 'Promo': 'Promo', 'Rare Holo EX': 'Rara Holo EX', 'Rare Holo GX': 'Rara Holo GX', 'Rare Holo V': 'Rara Holo V', 'Rare Holo VMAX': 'Rara Holo VMAX', 'Rare Secret': 'Rara Secreta', 'Rare Rainbow': 'Rara Arco-íris', 'Rare Ultra': 'Rara Ultra', 'ACE SPEC Rare': 'Rara ACE SPEC', 'Shiny Rare': 'Rara Brilhante', 'Shiny Ultra Rare': 'Ultra Rara Brilhante', 'Mega Hyper Rare': 'Mega Hiper Rara' };
+const RARITY_PT = { 'Common': 'Comum', 'Uncommon': 'Incomum', 'Rare': 'Rara', 'Rare Holo': 'Rara Holo', 'Double Rare': 'Rara Dupla', 'Ultra Rare': 'Ultra Rara', 'Illustration Rare': 'Rara Ilustrada', 'Special Illustration Rare': 'Rara Ilustrada Especial', 'Hyper Rare': 'Hiper Rara', 'Promo': 'Promo', 'Rare Holo EX': 'Rara Holo EX', 'Rare Holo GX': 'Rara Holo GX', 'Rare Holo V': 'Rara Holo V', 'Rare Holo VMAX': 'Rara Holo VMAX', 'Rare Secret': 'Rara Secreta', 'Rare Rainbow': 'Rara Arco-íris', 'Rare Ultra': 'Rara Ultra', 'ACE SPEC Rare': 'Rara ACE SPEC', 'Shiny Rare': 'Rara Brilhante', 'Shiny Ultra Rare': 'Ultra Rara Brilhante', 'Mega Hyper Rare': 'Mega Hiper Rara', 'Rare Holo LV.X': 'Rara Holo LV.X', 'Rare Holo VSTAR': 'Rara Holo V-ASTRO', 'Rare Shiny': 'Rara Brilhante', 'Rare Shiny GX': 'Rara Brilhante GX', 'Trainer Gallery Rare Holo': 'Rara Holo da Galeria de Treinadores', 'Pikachu Rare': 'Rara Pikachu', 'Rare BREAK': 'Rara TURBO', 'Rare Prime': 'Rara Prime', 'Rare Prism Star': 'Rara Prisma Estrela', 'Rare Holo Star': 'Rara Holo Estrela', 'Classic Collection': 'Coleção Clássica', 'LEGEND': 'LENDA', 'Rare Shining': 'Rara Reluzente', 'Radiant Rare': 'Rara Radiante', 'Rare ACE': 'Rara ACE', 'Amazing Rare': 'Rara Incrível', 'MEGA_ATTACK_RARE': 'Rara Mega Ataque', 'Black White Rare': 'Rara Preto e Branco', 'Futuristic Rare': 'Rara Futurista', 'Rare Holo ex': 'Rara Holo ex', 'Holo Rare V': 'Rara Holo V', 'Holo Rare VMAX': 'Rara Holo VMAX', 'Holo Rare VSTAR': 'Rara Holo V-ASTRO' };
 const SUPER_PT = { P: 'Pokémon', T: 'Treinador', E: 'Energia' };
-const SUBTYPE_PT = { Basic: 'Básico', 'Stage 1': 'Estágio 1', 'Stage 2': 'Estágio 2', Item: 'Item', Supporter: 'Apoiador', Stadium: 'Estádio', 'Pokémon Tool': 'Ferramenta Pokémon' };
+const SUBTYPE_PT = { Basic: 'Básico', 'Stage 1': 'Estágio 1', 'Stage 2': 'Estágio 2', Item: 'Item', Supporter: 'Apoiador', Stadium: 'Estádio', 'Pokémon Tool': 'Ferramenta Pokémon', 'Pokémon Tool F': 'Ferramenta Pokémon F', Special: 'Especial', MEGA: 'Mega', VSTAR: 'V-ASTRO', 'Rapid Strike': 'Golpe Fluido', 'Single Strike': 'Golpe Decisivo', 'Fusion Strike': 'Golpe Fusão', 'TAG TEAM': 'Dupla', 'Team Plasma': 'Equipe Plasma', 'Ultra Beast': 'Ultracriatura', 'Level-Up': 'Subir de Nível', 'LEVEL-UP': 'Subir de Nível', Ancient: 'Antigo', Future: 'Futuro', 'Technical Machine': 'Máquina Técnica', BREAK: 'TURBO', Star: 'Estrela', 'Prism Star': 'Prisma Estrela', Baby: 'Bebê', LEGEND: 'LENDA', Radiant: 'Radiante', Restored: 'Restaurado', "Rocket's Secret Machine": 'Máquina Secreta da Equipe Rocket', 'Goldenrod Game Corner': 'Cassino de Goldenrod' };
+const ABILITY_PT = { Ability: 'Habilidade', 'Poké-Power': 'Poké-Poder', 'Poké-POWER': 'Poké-Poder', 'Poké-Body': 'Poké-Corpo', 'Poké-BODY': 'Poké-Corpo', 'Pokémon Power': 'Poder Pokémon' };
+const SERIES_PT = { 'Black & White': 'Preto e Branco', 'Diamond & Pearl': 'Diamante e Pérola', 'HeartGold & SoulSilver': 'HeartGold e SoulSilver', 'Mega Evolution': 'Megaevolução', Other: 'Outras', Platinum: 'Platina', 'Scarlet & Violet': 'Escarlate e Violeta', 'Sun & Moon': 'Sol e Lua', 'Sword & Shield': 'Espada e Escudo' };
+// Regras padrão impressas nos Treinadores (as cartas com texto oficial em pt trazem só o efeito)
+const RULES_PT = { 'You may play only 1 Supporter card during your turn.': 'Você só pode jogar 1 carta de Apoiador durante o seu turno.', 'You may play only 1 Supporter card during your turn (before your attack).': 'Você só pode jogar 1 carta de Apoiador durante o seu turno (antes do seu ataque).', 'You may play as many Item cards as you like during your turn (before your attack).': 'Você pode jogar quantas cartas de Item quiser durante o seu turno (antes do seu ataque).', 'You may play any number of Item cards during your turn.': 'Você pode jogar qualquer quantidade de cartas de Item durante o seu turno.', 'Attach a Pokémon Tool to 1 of your Pokémon that doesn\'t already have a Pokémon Tool attached to it.': 'Ligue uma Ferramenta Pokémon a 1 dos seus Pokémon que ainda não tenha uma Ferramenta Pokémon ligada a ele.', 'Attach a Pokémon Tool to 1 of your Pokémon that doesn\'t already have a Pokémon Tool attached.': 'Ligue uma Ferramenta Pokémon a 1 dos seus Pokémon que ainda não tenha uma Ferramenta Pokémon ligada.', 'You may attach any number of Pokémon Tools to your Pokémon during your turn. You may attach only 1 Pokémon Tool to each Pokémon, and it stays attached.': 'Você pode ligar qualquer quantidade de Ferramentas Pokémon aos seus Pokémon durante o seu turno. Você só pode ligar 1 Ferramenta Pokémon a cada Pokémon, e ela permanece ligada.', 'This card stays in play when you play it. Discard this card if another Stadium card comes into play.': 'Esta carta permanece em jogo quando você a jogar. Descarte esta carta se outra carta de Estádio entrar em jogo.', 'You can\'t have more than 1 ACE SPEC card in your deck.': 'Você não pode ter mais de 1 carta ACE SPEC no seu baralho.', 'ACE SPEC: You can\'t have more than 1 ACE SPEC card in your deck.': 'ACE SPEC: você não pode ter mais de 1 carta ACE SPEC no seu baralho.' };
+const RULE_PREFIX_PT = [[/^This card stays in play when you play it\. Discard this card if another Stadium card comes into play\. If another card with the same name is in play, you can't play this card\.?$/, 'Esta carta permanece em jogo quando você a jogar. Descarte esta carta se outra carta de Estádio entrar em jogo. Se outra carta com o mesmo nome estiver em jogo, você não poderá jogar esta carta.'], [/^You may play only 1 Stadium card during your turn\./, 'Você só pode jogar 1 carta de Estádio durante o seu turno. Coloque-a ao lado do Campo Ativo e descarte-a se outro Estádio entrar em jogo. Um Estádio com o mesmo nome que já esteja em jogo não pode ser jogado.'], [/^This Stadium stays in play when you play it\./, 'Este Estádio permanece em jogo quando você o jogar. Descarte-o se outro Estádio entrar em jogo. Se um Estádio com o mesmo nome estiver em jogo, você não poderá jogar esta carta.'], [/^You can play only one Supporter card each turn\./, 'Você só pode jogar uma carta de Apoiador por turno. Ao jogar esta carta, coloque-a ao lado do seu Pokémon Ativo. Quando o seu turno terminar, descarte esta carta.']];
+const rulePT = r => RULES_PT[r] || (RULE_PREFIX_PT.find(([re]) => re.test(r)) || [])[1] || null;
 const STAT_PT = ['PS', 'Ataque', 'Defesa', 'At. Esp.', 'Def. Esp.', 'Velocidade'];
 
 const DB = { ready: null, sets: [], cards: [], byNumber: new Map(), names: [], dex: null, setCache: new Map() };
@@ -484,14 +493,15 @@ DB.ready = (async () => {
   DB.cards.forEach((c, i) => {
     const k = String(parseInt(c[2], 10)) === 'NaN' ? c[2].toUpperCase() : String(parseInt(c[2], 10));
     if (!DB.byNumber.has(k)) DB.byNumber.set(k, []); DB.byNumber.get(k).push(i);
-    const n = norm(c[1]); if (!names.has(n)) names.set(n, []); names.get(n).push(i);
+    for (const nm of new Set([norm(c[1]), c[9] ? norm(c[9]) : null])) if (nm) { if (!names.has(nm)) names.set(nm, []); names.get(nm).push(i); } // nome em inglês e em pt (cartas brasileiras)
   });
   DB.names = [...names.entries()];
-  const last = DB.sets[DB.sets.length - 1]; $('#last-set').textContent = `${last[1]} (${last[5].replaceAll('/', '-')})`;
+  const last = DB.sets[DB.sets.length - 1]; $('#last-set').textContent = `${last[7] || last[1]} (${last[5].split('/').reverse().join('/')})`;
 })();
-const cardObj = i => { const c = DB.cards[i], s = DB.sets[c[3]]; return { i, id: c[0], name: c[1], number: c[2], set: { id: s[0], name: s[1], series: s[2], printed: s[3], total: s[4], date: s[5], code: s[6] }, sup: c[4], type: c[5], hp: c[6], rarity: c[7], dex: c[8] }; };
+// Nomes em pt (carta: c[9], coleção: s[7]) vêm de scripts/traduzir-cartas.cjs; o inglês continua para a busca e a lógica.
+const cardObj = i => { const c = DB.cards[i], s = DB.sets[c[3]]; return { i, id: c[0], name: c[9] || c[1], en: c[1], number: c[2], set: { id: s[0], name: s[7] || s[1], en: s[1], series: SERIES_PT[s[2]] || s[2], printed: s[3], total: s[4], date: s[5], code: s[6] }, sup: c[4], type: c[5], hp: c[6], rarity: c[7], dex: c[8] }; };
 // Promos não têm "/total": imprime-se o código e o número (ex.: MEP 022).
-const numLabel = (number, st) => /Promos/.test(st.name) || !st.printed ? `${(st.code || '').replace(/^PR-/, '')} ${String(number).padStart(3, '0')}`.trim() : `${number}/${st.printed}`;
+const numLabel = (number, st) => /Promos/.test(st.en || st.name) || !st.printed ? `${(st.code || '').replace(/^PR-/, '')} ${String(number).padStart(3, '0')}`.trim() : `${number}/${st.printed}`;
 async function setDetails(id) { if (!DB.setCache.has(id)) DB.setCache.set(id, fetch(`data/sets/${id}.json`).then(r => r.json())); return DB.setCache.get(id); }
 
 /* ======================= Visão: primitivas ======================= */
@@ -617,6 +627,15 @@ const STAGES = [
 const stageEls = STAGES.map(([n, t]) => { const c = el('canvas', { width: 264, height: 264 }); const ms = el('div', { class: 'ms', text: '—' }); const d = el('div', { class: 'stage pending' }, c, el('div', { class: 'n', text: n }), el('div', { class: 't', text: t }), ms); $('#stages').append(d); return { d, c, ms }; });
 function resetStages() { stageEls.forEach(s => { s.d.classList.add('pending'); s.ms.textContent = '—'; s.c.getContext('2d').clearRect(0, 0, 264, 264); }); }
 function showStage(i, src, ms, label) { const s = stageEls[i], ctx = s.c.getContext('2d'); ctx.clearRect(0, 0, 264, 264); const sw = src.width, sh = src.height, k = Math.min(264 / sw, 264 / sh); ctx.imageSmoothingEnabled = true; ctx.drawImage(src, (264 - sw * k) / 2, (264 - sh * k) / 2, sw * k, sh * k); s.d.classList.remove('pending'); s.ms.textContent = label || `${ms.toFixed(0)} ms`; }
+// Linha de texto dentro de uma faixa: soma do gradiente (Sobel) por linha e a janela de altura fixa com mais bordas.
+function textBand(img, frac = .45) {
+  const g = sobel(gauss(stretch(toGray(img)))), rows = new Float64Array(g.h);
+  for (let y = 0; y < g.h; y++) { let s = 0; for (let x = 0; x < g.w; x++) s += g.g[y * g.w + x]; rows[y] = s; }
+  const H = Math.round(g.h * frac); let best = -1, by = 0, acc = 0;
+  for (let y = 0; y < g.h; y++) { acc += rows[y]; if (y >= H) acc -= rows[y - H]; if (y >= H - 1 && acc > best) { best = acc; by = y - H + 1; } }
+  const pad = Math.round(H * .18), y0 = Math.max(0, by - pad), y1 = Math.min(g.h, by + H + pad);
+  const c = document.createElement('canvas'); c.width = img.width; c.height = y1 - y0; c.getContext('2d').putImageData(img, 0, -y0); return c;
+}
 const canvasFrom = img => { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').putImageData(img, 0, 0); return c; };
 const grayCanvas = ({ g, w, h }, f = v => v) => { const o = new ImageData(w, h); for (let i = 0; i < g.length; i++) { const v = f(g[i], i); o.data[i * 4] = o.data[i * 4 + 1] = o.data[i * 4 + 2] = v; o.data[i * 4 + 3] = 255; } return canvasFrom(o); };
 const status = (txt, busy) => { const s = $('#status'); s.replaceChildren(); if (busy) s.append(el('span', { class: 'spin' })); s.append(el('span', { text: txt })); };
@@ -670,8 +689,7 @@ async function getOCR() {
 async function ocr(canvas, mode) {
   const w = await getOCR(); if (!w) return null;
   const P = {
-    foot: { tessedit_pageseg_mode: '11', tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/- ' },
-    hp: { tessedit_pageseg_mode: '7', tessedit_char_whitelist: 'HPS0123456789 ' },
+    foot: { tessedit_pageseg_mode: '11', tessedit_char_whitelist: '0123456789/ ' }, // rodapé: só números (ex.: 025/165, 022)
     body: { tessedit_pageseg_mode: '11', tessedit_char_whitelist: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzéÉ'- " },
     name: { tessedit_pageseg_mode: '7', tessedit_char_whitelist: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzéÉ'-.: " }
   };
@@ -686,7 +704,8 @@ let SET_CODES = null;
 function setCodes() { if (SET_CODES) return SET_CODES; SET_CODES = new Map(); DB.sets.forEach((st, k) => { const c = (st[6] || '').replace(/^PR-/, '').toUpperCase(); if (c.length >= 3) { if (!SET_CODES.has(c)) SET_CODES.set(c, []); SET_CODES.get(c).push(k); } }); return SET_CODES; }
 function parseFoot(t) {
   // nums: "025/165" (forte) · promo: número logo depois do código ("MEP EN 022") · loose: números soltos (fracos)
-  const f = { nums: [], promo: [], loose: [], codes: [] }; if (!t) return f;
+  // padded: número com zero à esquerda ("022"), como as cartas recentes imprimem; vale mais que um número solto
+  const f = { nums: [], promo: [], loose: [], padded: [], codes: [] }; if (!t) return f;
   const T = t.toUpperCase(), codes = setCodes();
   const fix = tok => { const d = tok.replace(/[^0-9]/g, '').length; return d >= tok.length / 2 ? tok.replace(/O/g, '0').replace(/[SZ]/g, m => m === 'S' ? '5' : '2').replace(/[IL]/g, '1').replace(/B/g, '8').replace(/G/g, '6') : tok; };
   for (const m of T.matchAll(/(\d{1,3})\s*\/\s*(\d{2,3})/g)) f.nums.push({ n: String(parseInt(m[1], 10)), total: parseInt(m[2], 10) });
@@ -701,43 +720,46 @@ function parseFoot(t) {
       break;
     }
   });
-  if (!f.nums.length) for (const tok of toks) if (/^\d{1,3}$/.test(tok)) f.loose.push(String(parseInt(tok, 10)));
+  if (!f.nums.length) for (const tok of toks) {
+    if (/^\d{1,3}$/.test(tok)) f.loose.push(String(parseInt(tok, 10)));
+    if (/^\d{3,6}$/.test(tok)) for (let k = 0; k + 3 <= tok.length; k++) { const x = tok.slice(k, k + 3); if (/^0\d\d$/.test(x) && x !== '000') f.padded.push(String(parseInt(x, 10))); } // "10228" → 022
+  }
   return f;
 }
-function parseHP(t) { if (!t) return null; const m = t.toUpperCase().match(/(?:HP|PS)\s*(\d{2,3})\b|^\s*(\d{2,3})\s*$/); const v = m && +(m[1] || m[2]); return v && v >= 30 && v <= 400 && v % 10 === 0 ? v : null; }
-function identify(nameText, footText, typeHint, hpText) {
-  const foot = parseFoot(footText), hp = parseHP(hpText), tnorm = norm(nameText);
+function identify(nameText, footText, typeHint) {
+  const foot = parseFoot(footText), tnorm = norm(nameText);
   const codeSets = new Set(foot.codes.flatMap(c => setCodes().get(c) || []));
   const hasName = tnorm.length >= 3;
   const scores = new Map();
-  const consider = i => { if (!scores.has(i)) scores.set(i, { i, name: 0, num: 0, set: 0, hp: 0 }); return scores.get(i); };
+  const consider = i => { if (!scores.has(i)) scores.set(i, { i, name: 0, num: 0, set: 0 }); return scores.get(i); };
   const bump = (i, w) => { const s = consider(i); s.num = Math.max(s.num, w); };
   for (const { n } of foot.nums) for (const i of DB.byNumber.get(n) || []) bump(i, 1);
   for (const { n, w } of foot.promo) for (const i of DB.byNumber.get(n) || []) if (codeSets.has(DB.cards[i][3])) bump(i, w);
   // números soltos só geram candidatas quando não há nome (ex.: busca manual só com "25")
   if (!hasName) for (const n of foot.loose) for (const i of DB.byNumber.get(n) || []) bump(i, .4);
+  if (!hasName) for (const n of foot.padded) for (const i of DB.byNumber.get(n) || []) bump(i, .5);
   if (hasName) {
     const sims = DB.names.map(([nm, ids]) => [nameSim(nm, tnorm), ids]).sort((a, b) => b[0] - a[0]).slice(0, 12);
     for (const [sim, ids] of sims) for (const i of ids) { const s = consider(i); s.name = Math.max(s.name, sim); }
-    for (const s of scores.values()) if (!s.name) s.name = nameSim(norm(DB.cards[s.i][1]), tnorm);
+    for (const s of scores.values()) if (!s.name) { const c = DB.cards[s.i]; s.name = Math.max(nameSim(norm(c[1]), tnorm), c[9] ? nameSim(norm(c[9]), tnorm) : 0); }
   }
-  const has = { name: hasName, num: foot.nums.length + foot.promo.length + foot.loose.length > 0, set: foot.nums.length + foot.codes.length > 0, hp: hp != null };
+  const has = { name: hasName, num: foot.nums.length + foot.promo.length + foot.loose.length + foot.padded.length > 0, set: foot.nums.length + foot.codes.length > 0 };
   const list = [...scores.values()].map(s => {
     const c = DB.cards[s.i], st = DB.sets[c[3]], no = String(parseInt(c[2], 10));
+    if (foot.padded.includes(no)) s.num = Math.max(s.num, .8);
     if (!s.num && foot.loose.includes(no)) s.num = .4;
     s.set = foot.nums.some(x => x.total === st[3] || x.total === st[4]) || codeSets.has(c[3]) ? 1 : 0;
-    s.hp = hp != null && String(hp) === c[6] ? 1 : 0;
     s.type = typeHint && c[5] === typeHint ? 1 : 0;
     return scoreCand(s, has);
   }).sort(byScore);
-  return { list: list.slice(0, 6), all: list.slice(0, 40), foot, hp, has, hasName, hasNum: has.num };
+  return { list: list.slice(0, 6), all: list.slice(0, 40), foot, has, hasName, hasNum: has.num };
 }
 const byScore = (a, b) => b.score - a.score || DB.cards[b.i][3] - DB.cards[a.i][3];
 function scoreCand(s, has) {
   // o nome decide o Pokémon; número, coleção e ataques decidem a versão
   const parts = []; if (has.num) parts.push(s.num); if (has.set) parts.push(s.set); if (has.atk) parts.push(s.atk || 0);
   const version = parts.length ? parts.reduce((a, b) => a + b, 0) / parts.length : .5;
-  let sc = has.name ? s.name * (.7 + .3 * version) + (s.hp ? .03 : 0) : .8 * version;
+  let sc = has.name ? s.name * (.7 + .3 * version) : .8 * version;
   if (!has.name && !has.set) sc = Math.min(sc, .5);
   sc += s.type ? .01 : 0;
   return { ...s, version, score: Math.min(1, sc) };
@@ -749,7 +771,7 @@ async function refineWithAttacks(id, bodyText) {
   if (pool.length < 2) return id;
   const det = {}; await Promise.all([...new Set(pool.map(s => DB.sets[DB.cards[s.i][3]][0]))].map(async st => { det[st] = await setDetails(st); }));
   let best = 0;
-  for (const s of pool) { const c = DB.cards[s.i], d = det[DB.sets[c[3]][0]][c[0]] || {}; const names = [...(d.abilities || []), ...(d.attacks || [])].map(a => norm(a.name)).filter(n => n.length >= 3); s.atk = names.length ? names.reduce((a, n) => a + nameSim(n, tn), 0) / names.length : 0; s.atkNames = names; best = Math.max(best, s.atk); }
+  for (const s of pool) { const c = DB.cards[s.i], d = det[DB.sets[c[3]][0]][c[0]] || {}; const P = d.pt || {}, en = [...(d.abilities || []), ...(d.attacks || [])].map(a => norm(a.name)), pt = [...(P.b || []), ...(P.a || [])].map(x => norm(x && x[0])); const sc = l => { const v = l.filter(n => n.length >= 3); return v.length ? v.reduce((a, n) => a + nameSim(n, tn), 0) / v.length : 0; }; const names = en.filter(n => n.length >= 3); s.atk = Math.max(sc(en), sc(pt)); /* carta em inglês ou em português */ s.atkNames = names; best = Math.max(best, s.atk); }
   if (best < .6) return id; // ataques ilegíveis ou em outro idioma: não usa
   const has = { ...id.has, atk: true };
   const all = id.all.map(s => scoreCand(pool.includes(s) ? s : { ...s, atk: 0 }, has)).sort(byScore);
@@ -806,7 +828,7 @@ async function runFromCorners(manual) {
   if (!manual && current.detected === false) notes.push('Não encontrei o contorno da carta com segurança. Usei um quadro central; toque em “Ajustar cantos” para corrigir.');
   if (!manual && current.detected === 'ratio') notes.push('O contorno encontrado não tem a proporção de uma carta (63×88 mm). Confira os cantos.');
   let best = null;
-  const nameROI = [0.03, 0.02, 0.72, 0.085], nameROI2 = [0.15, 0.02, 0.72, 0.085], hpROI = [0.6, 0.015, 0.97, 0.11], numROI = [0.02, 0.9, 0.98, 0.985];
+  const nameROI = [0.03, 0.008, 0.76, 0.108], nameROI2 = [0.15, 0.008, 0.76, 0.108], numROI = [0.02, 0.9, 0.98, 0.985];
   const stretchImg = img => { const g = stretch(toGray(img)); const o = new ImageData(img.width, img.height); for (let i = 0; i < g.g.length; i++) { o.data[i * 4] = o.data[i * 4 + 1] = o.data[i * 4 + 2] = g.g[i]; o.data[i * 4 + 3] = 255; } return o; };
   { // a carta é analisada como foi fotografada (em pé), sem testar outras orientações
     const C = VF.corners;
@@ -814,17 +836,18 @@ async function runFromCorners(manual) {
     const warped = warp(srcData, C, CARD_W, CARD_H); const wc = canvasFrom(warped);
     showStage(4, wc, performance.now() - t, `${CARD_W}×${CARD_H}`); await frame(); if (run !== RUN) return;
     t = performance.now();
-    // três tratamentos da faixa do nome; fica o que gerar a identificação mais confiável
+    // quatro tratamentos da faixa do nome; fica o que gerar a identificação mais confiável.
+    // A faixa é larga para caber o nome em qualquer layout; dentro dela, a projeção das bordas acha a linha do texto.
     const n15 = warp(srcData, C, CARD_W * 1.5, CARD_H * 1.5, nameROI2);
     const nameVariants = [
-      ['realçada', canvasFrom(stretchImg(warp(srcData, C, CARD_W * 1.5, CARD_H * 1.5, nameROI)))],
-      ['limiar adaptativo', canvasFrom(adaptive(n15, Math.round(n15.height * 0.9)))],
+      ['linha do texto', textBand(stretchImg(warp(srcData, C, CARD_W * 1.5, CARD_H * 1.5, nameROI)))],
+      ['linha do texto, sem o selo', textBand(stretchImg(n15))],
+      ['limiar adaptativo', canvasFrom(adaptive(n15, Math.round(n15.height * 0.6)))],
       ['realçada 3×', canvasFrom(stretchImg(warp(srcData, C, CARD_W * 3, CARD_H * 3, nameROI2)))]];
-    const hpC = canvasFrom(stretchImg(warp(srcData, C, CARD_W * 3, CARD_H * 3, hpROI)));
     const numC = canvasFrom(stretchImg(warp(srcData, C, CARD_W * 3, CARD_H * 3, numROI)));
     const dom = dominantType(warped);
     const roiC = canvasFrom(warped), rc = roiC.getContext('2d'); rc.lineWidth = 5;
-    [[nameROI, '#ff5a47'], [hpROI, '#b98cff'], [numROI, '#3fd0e6'], [[0.08, 0.5, 0.92, 0.88], '#f0b400']].forEach(([r, col]) => { rc.strokeStyle = col; rc.strokeRect(r[0] * CARD_W, r[1] * CARD_H, (r[2] - r[0]) * CARD_W, (r[3] - r[1]) * CARD_H); });
+    [[nameROI, '#ff5a47'], [numROI, '#3fd0e6'], [[0.08, 0.5, 0.92, 0.88], '#f0b400']].forEach(([r, col]) => { rc.strokeStyle = col; rc.strokeRect(r[0] * CARD_W, r[1] * CARD_H, (r[2] - r[0]) * CARD_W, (r[3] - r[1]) * CARD_H); });
     showStage(5, roiC, performance.now() - t);
     await DB.ready;
     const t2 = performance.now();
@@ -835,13 +858,12 @@ async function runFromCorners(manual) {
     // rodapé lido duas vezes (realçado 3× e limiar adaptativo 2×) e as leituras são somadas: o código da coleção é pequeno
     const foot2 = warp(srcData, C, CARD_W * 2, CARD_H * 2, numROI);
     const footText = [await ocr(numC, 'foot'), await ocr(canvasFrom(adaptive(foot2, Math.round(foot2.height * 0.6))), 'foot')].join(' ').trim(); if (run !== RUN) return;
-    const hpText = await ocr(hpC, 'hp'); if (run !== RUN) return;
     // escolhe a variante do nome que gera a melhor identificação
     let att = null;
-    for (const [label, cv, txt] of reads) { const id = identify(txt, footText, dom.type, hpText); const sc = id.list[0] ? id.list[0].score : 0; if (!att || sc > att.score) att = { id, score: sc, label, cv, txt }; }
-    diag('OCR lido', `nome=${reads.map(r => `“${r[2]}”`).join('/')} PS=“${hpText}” rodapé=“${footText}” → ${att.id.list[0] ? DB.cards[att.id.list[0].i][0] : '-'} ${(att.score * 100).toFixed(0)}%`);
+    for (const [label, cv, txt] of reads) { const id = identify(txt, footText, dom.type); const sc = id.list[0] ? id.list[0].score : 0; if (!att || sc > att.score) att = { id, score: sc, label, cv, txt }; }
+    diag('OCR lido', `nome=${reads.map(r => `“${r[2]}”`).join('/')} rodapé=“${footText}” → ${att.id.list[0] ? DB.cards[att.id.list[0].i][0] : '-'} ${(att.score * 100).toFixed(0)}%`);
     (window.__debug = window.__debug || []).push({ warped: wc.toDataURL('image/jpeg', .85), name: att.cv.toDataURL(), num: numC.toDataURL(), corners: C });
-    const cand = { ...att, warped: wc, roi: roiC, numC, hpC, footText, hpText, dom, ms: performance.now() - t2 };
+    const cand = { ...att, warped: wc, roi: roiC, numC, footText, dom, ms: performance.now() - t2 };
     best = cand;
   }
   // versões do mesmo Pokémon empatadas? lê os nomes dos ataques para desempatar
@@ -856,20 +878,19 @@ async function runFromCorners(manual) {
   }
   { const L = best.id.list; best.id.ambiguous = L.length > 1 && L[0].score - L[1].score < .03 ? L.filter(x => L[0].score - x.score < .03).length : 0; }
   // regiões e leituras da tentativa escolhida
-  showStage(5, best.roi, 0, 'nome · PS · rodapé');
+  showStage(5, best.roi, 0, 'nome · rodapé');
   { const box = $('#ocr'), d = best.dom; box.replaceChildren();
     const sw = el('span', { class: 'chip', style: `background:rgb(${d.rgb.join(',')});color:${(d.rgb[0] * .3 + d.rgb[1] * .59 + d.rgb[2] * .11) > 140 ? '#000' : '#fff'}`, text: `cor do corpo → ${TYPE_PT[d.type]}` });
-    const f = best.id.foot, foot = [f.codes.length ? `código ${f.codes.join(', ')}` : null, f.nums.length ? `número ${f.nums.map(x => `${x.n}/${x.total}`).join(', ')}` : null, f.promo.length ? `número de promo ${[...new Set(f.promo.map(x => x.n))].join(', ')}` : null, f.loose.length ? `números soltos ${f.loose.join(', ')}` : null].filter(Boolean).join(' · ');
-    box.append(
+    const f = best.id.foot, foot = [f.codes.length ? `código ${f.codes.join(', ')}` : null, f.nums.length ? `número ${f.nums.map(x => `${x.n}/${x.total}`).join(', ')}` : null, f.promo.length ? `número de promo ${[...new Set(f.promo.map(x => x.n))].join(', ')}` : null, f.padded.length ? `número com zero à esquerda ${[...new Set(f.padded)].join(', ')}` : null, f.loose.length ? `números soltos ${f.loose.join(', ')}` : null].filter(Boolean).join(' · ');
+    box.append(...[
       el('div', { class: 'roi' }, el('h3', { text: `Faixa do nome (${best.label})` }), best.cv, el('div', { class: 'read', text: `lido: “${best.txt || '(vazio)'}”` })),
-      el('div', { class: 'roi' }, el('h3', { text: 'PS (canto superior direito)' }), best.hpC, el('div', { class: 'read', text: `lido: “${best.hpText || '(vazio)'}”${best.id.hp ? ` → PS ${best.id.hp}` : ''}` })),
-      el('div', { class: 'roi' }, el('h3', { text: 'Rodapé (código da coleção e número)' }), best.numC, el('div', { class: 'read', text: `lido: “${best.footText || '(vazio)'}”${foot ? ` → ${foot}` : ''}` })),
+      el('div', { class: 'roi' }, el('h3', { text: 'Rodapé (só números)' }), best.numC, el('div', { class: 'read', text: `lido: “${best.footText || '(vazio)'}”${foot ? ` → ${foot}` : ''}` })),
       best.id.bodyText != null ? el('div', { class: 'roi' }, el('h3', { text: 'Ataques (desempate entre versões)' }), el('div', { class: 'read', text: `lido: “${best.id.bodyText.slice(0, 120)}…” → ${(best.id.list[0].atkNames || []).join(', ') || '—'} (${((best.id.list[0].atk || 0) * 100).toFixed(0)}%)` })) : null,
-      el('div', { class: 'row' }, el('h3', { text: 'Cor predominante' }), sw)); }
+      el('div', { class: 'row' }, el('h3', { text: 'Cor predominante' }), sw)].filter(Boolean)); }
   // mostra o melhor resultado
   const sc = document.createElement('canvas'); sc.width = 264; sc.height = 264; const g = sc.getContext('2d');
   g.fillStyle = '#0b1117'; g.fillRect(0, 0, 264, 264); g.font = '600 15px JetBrains Mono, monospace'; g.fillStyle = '#3fd0e6';
-  (best.id.list.slice(0, 5)).forEach((s, i) => { const c = DB.cards[s.i]; g.fillStyle = i ? '#9aabbb' : '#3fd0e6'; g.fillText(`${(s.score * 100).toFixed(0).padStart(3)}% ${c[1].slice(0, 16)}`, 12, 34 + i * 26); g.fillStyle = '#5b6b7a'; g.font = '12px JetBrains Mono, monospace'; g.fillText(`     ${numLabel(c[2], { name: DB.sets[c[3]][1], printed: DB.sets[c[3]][3], code: DB.sets[c[3]][6] })} ${DB.sets[c[3]][0]}`, 12, 48 + i * 26); g.font = '600 15px JetBrains Mono, monospace'; });
+  (best.id.list.slice(0, 5)).forEach((s, i) => { const c = DB.cards[s.i]; g.fillStyle = i ? '#9aabbb' : '#3fd0e6'; g.fillText(`${(s.score * 100).toFixed(0).padStart(3)}% ${(c[9] || c[1]).slice(0, 16)}`, 12, 34 + i * 26); g.fillStyle = '#5b6b7a'; g.font = '12px JetBrains Mono, monospace'; g.fillText(`     ${numLabel(c[2], { name: DB.sets[c[3]][1], printed: DB.sets[c[3]][3], code: DB.sets[c[3]][6] })} ${DB.sets[c[3]][0]}`, 12, 48 + i * 26); g.font = '600 15px JetBrains Mono, monospace'; });
   if (!best.id.list.length) { g.fillStyle = '#ff7a70'; g.fillText('nenhuma candidata', 12, 34); }
   showStage(6, sc, best.ms);
   status(best.id.list.length ? 'Pronto.' : 'Não consegui identificar. Ajuste os cantos ou busque sem foto.', false);
@@ -881,9 +902,12 @@ async function runFromCorners(manual) {
 /* ======================= Ficha da carta ======================= */
 function confClass(s) { return s >= .8 ? ['alta', 'Confiança alta'] : s >= .55 ? ['media', 'Confiança média'] : ['baixa', 'Confiança baixa']; }
 const typeChip = t => el('span', { class: 'chip type', style: `background:${TYPE_COLOR[t] || '#888'}`, text: TYPE_PT[t] || t });
+// Textos em pt trazem os símbolos de Energia como {P}, {R}…: vira a bolinha colorida do tipo, como no custo dos ataques.
+const ENERGY_SYM = { G: 'Grass', R: 'Fire', W: 'Water', L: 'Lightning', P: 'Psychic', F: 'Fighting', D: 'Darkness', M: 'Metal', Y: 'Fairy', N: 'Dragon', C: 'Colorless' };
+const energyText = t => String(t).split(/(\{[GRWLPFDMYNC]\})/).filter(Boolean).map(p => { const k = ENERGY_SYM[(p.match(/^\{(.)\}$/) || [])[1]]; return k ? el('span', { class: 'cost', role: 'img', 'aria-label': TYPE_PT[k] }, el('i', { style: `background:${TYPE_COLOR[k]}`, title: TYPE_PT[k] })) : p; });
 const costDots = cost => { const s = el('span', { class: 'cost' }); (cost || []).forEach(t => s.append(el('i', { style: `background:${TYPE_COLOR[t] || '#ccc'}`, title: TYPE_PT[t] || t }))); return s; };
 const fmtDate = d => { const [y, m, dd] = d.split('/'); return `${dd}/${m}/${y}`; };
-const ligaURL = c => `https://www.ligapokemon.com.br/?view=cards/search&card=${encodeURIComponent(c.name)}`;
+const ligaURL = c => `https://www.ligapokemon.com.br/?view=cards/search&card=${encodeURIComponent(c.en || c.name)}`;
 
 /* ======================= Preço médio de referência ======================= */
 // /api/precos devolve o preço médio em reais (TCGplayer ou Cardmarket via pokemontcg.io, convertido pela cotação do dia).
@@ -930,13 +954,13 @@ async function showResult(id, warpedCanvas, notes = []) {
   const R = $('#result'); R.replaceChildren(); R.hidden = false;
   if (!id.list.length) { R.append(el('h2', { id: 'h-res', text: 'Carta não identificada' }), el('p', { class: 'muted', text: 'Ajuste os cantos, tente outra foto com menos reflexo, ou busque pelo nome/número.' })); return; }
   const top = id.list[0], c = cardObj(top.i);
-  const det = (await setDetails(c.set.id))[c.id] || {};
+  const det = (await setDetails(c.set.id))[c.id] || {}, P = det.pt || {};
   let [cc, cl] = confClass(top.score);
   if (id.ambiguous && id.list[0] === top && cc === 'alta') [cc, cl] = ['media', 'Versão incerta'];
   for (const n of notes) R.append(el('div', { class: 'notice', text: n }));
   if (id.ambiguous && id.list[0] === top) R.append(el('div', { class: 'notice', text: `Há ${id.ambiguous} versões desta carta com o mesmo texto. Confira o código da coleção no rodapé da sua carta (ex.: “MEP EN 022”) e, se for outra, toque nela em “Outras candidatas”.` }));
   const thumb = document.createElement('canvas'); if (warpedCanvas) { thumb.width = 220; thumb.height = Math.round(220 * CARD_H / CARD_W); thumb.getContext('2d').drawImage(warpedCanvas, 0, 0, thumb.width, thumb.height); }
-  const why = []; if (id.has?.name) why.push(`nome ${(top.name * 100).toFixed(0)}%`); if (id.has?.num) why.push(top.num >= 1 ? 'número bate' : top.num > 0 ? 'número provável' : 'número não bate'); if (id.has?.set) why.push(top.set ? 'coleção bate' : 'coleção não bate'); if (id.has?.hp) why.push(top.hp ? 'PS bate' : 'PS não bate'); if (id.has?.atk) why.push(`ataques ${((top.atk || 0) * 100).toFixed(0)}%`);
+  const why = []; if (id.has?.name) why.push(`nome ${(top.name * 100).toFixed(0)}%`); if (id.has?.num) why.push(top.num >= 1 ? 'número bate' : top.num > 0 ? 'número provável' : 'número não bate'); if (id.has?.set) why.push(top.set ? 'coleção bate' : 'coleção não bate'); if (id.has?.atk) why.push(`ataques ${((top.atk || 0) * 100).toFixed(0)}%`);
   R.append(el('div', { class: 'result-head' }, warpedCanvas ? thumb : el('div'),
     el('div', { style: 'display:flex;flex-direction:column;gap:6px;min-width:0' },
       el('span', { class: `conf ${cc}`, text: `${cl} · ${(top.score * 100).toFixed(0)}%` }),
@@ -964,7 +988,7 @@ async function showResult(id, warpedCanvas, notes = []) {
   R.append(el('h3', { text: 'Identificação' }), el('dl', { class: 'kv' },
     el('dt', { text: 'Coleção' }), el('dd', { text: `${c.set.name} (${c.set.series})` }),
     el('dt', { text: 'Lançamento' }), el('dd', { text: fmtDate(c.set.date) }),
-    el('dt', { text: 'Número' }), el('dd', { class: 'mono', text: `${numLabel(c.number, c.set)}${c.set.printed && c.set.total > c.set.printed && !/Promos/.test(c.set.name) ? ` (${c.set.total} com secretas)` : ''}` }),
+    el('dt', { text: 'Número' }), el('dd', { class: 'mono', text: `${numLabel(c.number, c.set)}${c.set.printed && c.set.total > c.set.printed && !/Promos/.test(c.set.en) ? ` (${c.set.total} com secretas)` : ''}` }),
     el('dt', { text: 'Categoria' }), el('dd', { text: [SUPER_PT[c.sup], ...(det.subtypes || []).map(s => SUBTYPE_PT[s] || s)].join(' · ') }),
     det.evolvesFrom ? el('dt', { text: 'Evolui de' }) : null, det.evolvesFrom ? el('dd', { text: det.evolvesFrom }) : null,
     det.regulationMark ? el('dt', { text: 'Marca de regulação' }) : null, det.regulationMark ? el('dd', { class: 'mono', text: det.regulationMark }) : null,
@@ -974,14 +998,22 @@ async function showResult(id, warpedCanvas, notes = []) {
   // Ataques
   if (det.abilities || det.attacks) {
     R.append(el('h3', { text: 'Habilidades e ataques' }));
-    for (const a of det.abilities || []) R.append(el('div', { class: 'attack' }, el('b', { text: `${a.type}: ${a.name}` }), el('span'), el('div', { class: 'txt', text: a.text })));
-    for (const a of det.attacks || []) R.append(el('div', { class: 'attack' }, el('div', {}, costDots(a.cost), el('b', { text: a.name })), el('span', { class: 'dmg', text: a.damage || '' }), a.text ? el('div', { class: 'txt', text: a.text }) : null));
+    // texto em pt quando existe (oficial ou reaproveitado de outra carta); senão o original, marcado como inglês
+    const txt = (en, tr) => tr ? el('div', { class: 'txt' }, ...energyText(tr)) : en ? el('div', { class: 'txt' }, el('span', { class: 'lang', text: 'em inglês' }), ' ', en) : null;
+    (det.abilities || []).forEach((a, k) => { const tr = (P.b || [])[k] || []; R.append(el('div', { class: 'attack' }, el('b', { text: `${ABILITY_PT[a.type] || a.type}: ${tr[0] || a.name}` }), el('span'), txt(a.text, tr[1]))); });
+    (det.attacks || []).forEach((a, k) => { const tr = (P.a || [])[k] || []; R.append(el('div', { class: 'attack' }, el('div', {}, costDots(a.cost), el('b', { text: tr[0] || a.name })), el('span', { class: 'dmg', text: a.damage || '' }), txt(a.text, tr[1]))); });
     const wr = []; if (det.weaknesses) wr.push(el('dt', { text: 'Fraqueza' }), el('dd', { text: det.weaknesses.map(x => `${TYPE_PT[x.type] || x.type} ${x.value}`).join(', ') }));
     if (det.resistances) wr.push(el('dt', { text: 'Resistência' }), el('dd', { text: det.resistances.map(x => `${TYPE_PT[x.type] || x.type} ${x.value}`).join(', ') }));
     if (det.retreatCost) wr.push(el('dt', { text: 'Recuo' }), el('dd', {}, costDots(det.retreatCost)));
     if (wr.length) R.append(el('dl', { class: 'kv' }, ...wr));
   }
-  if (det.rules && c.sup !== 'P') R.append(el('p', { class: 'small muted', text: det.rules.join(' ') }));
+  if (c.sup !== 'P' && (det.rules || P.e)) {
+    const rules = det.rules || [], std = rules.map(rulePT).filter(Boolean);
+    const body = P.e ? [P.e.replace(/\n/g, ' '), ...(P.e.includes('\n') ? [] : std)] : rules.map(r => rulePT(r) || null);
+    R.append(el('h3', { text: 'Efeito' }));
+    if (body.every(Boolean)) R.append(el('p', { class: 'small' }, ...energyText(body.join(' '))));
+    else R.append(el('p', { class: 'small' }, el('span', { class: 'lang', text: 'em inglês' }), ' ', rules.join(' ')));
+  }
 
   // Pokédex
   const dexNo = c.dex || (det.nationalPokedexNumbers || [])[0];
@@ -992,15 +1024,15 @@ async function showResult(id, warpedCanvas, notes = []) {
     sp.style.backgroundImage = 'url(data/sprites.png)'; sp.style.backgroundSize = `${3072 * z}px ${3168 * z}px`; sp.style.backgroundPosition = `${-col * 120}px ${-row * 120}px`;
     const stats = el('div', { class: 'stats' }); dx.s.forEach((v, i) => stats.append(el('span', { class: 'muted', text: STAT_PT[i] }), el('span', { class: 'mono', text: String(v) }), el('div', { class: 'bar' }, el('i', { style: `width:${Math.min(100, v / 1.6)}%` }))));
     const tags = []; if (dx.leg) tags.push('Lendário'); if (dx.myth) tags.push('Mítico');
-    R.append(el('h3', { text: `Pokédex nº ${String(dexNo).padStart(4, '0')}` }),
+    R.append(...[el('h3', { text: `Pokédex nº ${String(dexNo).padStart(4, '0')}` }),
       el('div', { class: 'dex' }, sp, el('div', { style: 'display:flex;flex-direction:column;gap:6px;min-width:0' },
         el('div', { style: 'font:400 32px/1 var(--f-display);color:var(--edge)', text: dx.n }),
         el('div', { class: 'small muted', text: `${dx.g}${dx.ja ? ` · ${dx.ja}` : ''}` }),
         el('div', { class: 'chips' }, ...dx.t.map(t => el('span', { class: 'chip type', style: `background:${DEX_TYPE_COLOR[t]}`, text: DEX_TYPE_PT[t] || t })), ...tags.map(t => el('span', { class: 'chip', text: t }))),
         el('dl', { class: 'kv small' }, el('dt', { text: 'Altura' }), el('dd', { class: 'mono', text: `${(dx.h / 10).toLocaleString('pt-BR')} m` }), el('dt', { text: 'Peso' }), el('dd', { class: 'mono', text: `${(dx.w / 10).toLocaleString('pt-BR')} kg` }), el('dt', { text: 'Geração' }), el('dd', { class: 'mono', text: String(dx.gen) })))),
       dx.f ? el('p', { class: 'flavor small', text: `${dx.f}${dx.fl === 'es' ? ' (texto oficial em espanhol)' : ''}` }) : null,
-      det.flavorText ? el('p', { class: 'flavor small', text: `Na carta (em inglês): ${det.flavorText}` }) : null,
-      stats);
+      P.f ? el('p', { class: 'flavor small', text: `Na carta: ${P.f}` }) : null,
+      stats].filter(Boolean));
   }
 
   // Mercado: preço médio de referência (em reais) + busca na Liga Pokémon para comparar no Brasil
@@ -1339,7 +1371,7 @@ document.addEventListener('drop', e => { const f = [...(e.dataTransfer?.files ||
 $('#btn-sample').onclick = () => runPipeline(sampleCard(), 'EXEMPLO SINTÉTICO');
 $('#form-manual').onsubmit = async e => {
   e.preventDefault(); await DB.ready; const nm = $('#m-name').value.trim(), nb = $('#m-num').value.trim();
-  const id = identify(nm, nb, null, null);
+  const id = identify(nm, nb, null);
   await showResult(id, null); $('#result').scrollIntoView({ behavior: 'smooth' });
 };
 document.querySelectorAll('nav.tabs button').forEach(b => b.onclick = () => { const tabs = [...document.querySelectorAll('nav.tabs button')]; tabs.forEach(x => x.setAttribute('aria-selected', x === b)); tabs.forEach(x => $(`#view-${x.dataset.view}`).hidden = x !== b); if (b.dataset.view === 'coll') renderColl(); window.scrollTo(0, 0); window.dispatchEvent(new CustomEvent('pokelook:view', { detail: { view: b.dataset.view } })); });
