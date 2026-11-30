@@ -150,8 +150,17 @@ dl.kv dt{color:var(--muted)} dl.kv dd{margin:0;font-variant-numeric:tabular-nums
 .compare figcaption{font:400 17px var(--f-display);letter-spacing:.03em;color:var(--edge)}
 .compare canvas,.compare img,.compare .noimg{width:100%;aspect-ratio:63/88;object-fit:contain;border-radius:10px;border:var(--bw) solid var(--edge);background:var(--surface-2);display:block;box-sizing:border-box}
 .compare .noimg{display:flex;align-items:center;justify-content:center;text-align:center;padding:10px;font-size:13px;color:var(--muted);border-style:dashed;border-color:var(--line)}
-.mockbox{border:2px dashed var(--mock);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;background:color-mix(in srgb,var(--mock-bg) 35%,var(--surface))}
-.mockbadge{font:400 16px var(--f-display);color:var(--mock);letter-spacing:.06em;text-transform:uppercase}
+.preco-box{display:flex;flex-direction:column;gap:8px}
+.preco-nota{font-size:12.5px;color:var(--muted);line-height:1.4}
+.pocket .tag-preco{position:absolute;left:50%;bottom:4px;transform:translateX(-50%);z-index:1;max-width:calc(100% - 6px);box-sizing:border-box;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  background:var(--surface);border:2px solid var(--edge);border-radius:999px;padding:1px 7px;font:400 15px/1.1 var(--f-display);letter-spacing:.02em;color:var(--edge);font-variant-numeric:tabular-nums;pointer-events:none}
+.pocket:has(.tag-preco) .nosnap{padding-bottom:20px}
+.bd-valor{display:flex;flex-direction:column;gap:6px;background:var(--surface-2);border:2px solid var(--edge);border-radius:10px;padding:10px 12px}
+.bd-valor .tot{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 12px}
+.bd-valor .tot b{font:400 26px/1.1 var(--f-display);color:var(--edge);font-variant-numeric:tabular-nums}
+.bd-valor .tot span{font:400 17px var(--f-display);color:var(--muted);letter-spacing:.03em}
+.coll-sum .valor{grid-column:1/-1}
+.citem .pr{font:400 16px var(--f-display);color:var(--edge);letter-spacing:.02em;font-variant-numeric:tabular-nums}
 .prices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center}
 .prices div{background:var(--surface);border:2px solid var(--line);border-radius:8px;padding:8px 4px}
 .prices b{display:block;font:400 22px var(--f-display);font-variant-numeric:tabular-nums}
@@ -349,6 +358,7 @@ ol.flow li::marker{font:400 20px var(--f-display);color:var(--ok)}
       <div class="binder-page" id="bd-page"><div class="pocket-grid" id="bd-grid"></div></div>
       <div class="pager"><button class="btn icon" type="button" id="bd-prev" aria-label="Página anterior"></button><div class="dots" id="bd-dots"></div><button class="btn icon" type="button" id="bd-next" aria-label="Próxima página"></button></div>
       <div class="bd-detail" id="bd-detail" aria-live="polite"></div>
+      <div class="bd-valor" id="bd-valor"></div>
     </section>
   </div>
 
@@ -380,7 +390,7 @@ ol.flow li::marker{font:400 20px var(--f-display);color:var(--ok)}
       <dt>Pokédex</dt><dd>PokeAPI (CSV oficial do projeto). A PokeAPI não tem textos em português, então a categoria e a descrição foram traduzidas para o português a partir do texto oficial em espanhol (tradução nossa, não oficial).</dd>
       <dt>Imagens</dt><dd>Sprites do PokeAPI/sprites</dd>
       <dt>OCR</dt><dd>Tesseract.js 5.1.1, modelo “eng”</dd>
-      <dt>Preços</dt><dd>A Liga Pokémon não oferece API pública. O app abre a busca da carta no site da Liga, e o painel de valores mostra números fictícios só para ilustrar o layout.</dd>
+      <dt>Preços</dt><dd>Preço médio de referência internacional: TCGplayer (média das vendas recentes, em dólar) ou, se faltar, Cardmarket (média de 30 dias, em euro), pelos dados abertos da pokemontcg.io, convertido para reais pela cotação do dia (taxa de referência do Banco Central Europeu, via Frankfurter). A Liga Pokémon não oferece API pública, então o app abre a busca da carta lá para comparar com o mercado brasileiro.</dd>
     </dl>
   </section>
 </main>
@@ -840,11 +850,46 @@ const costDots = cost => { const s = el('span', { class: 'cost' }); (cost || [])
 const fmtDate = d => { const [y, m, dd] = d.split('/'); return `${dd}/${m}/${y}`; };
 const ligaURL = c => `https://www.ligapokemon.com.br/?view=cards/search&card=${encodeURIComponent(c.name)}`;
 
-function mockPrice(c, cond) { // DADOS FICTÍCIOS: só para ilustrar o painel de preços
-  const base = { 'Common': 0.5, 'Uncommon': 1, 'Rare': 3, 'Rare Holo': 8, 'Double Rare': 12, 'Ultra Rare': 35, 'Illustration Rare': 45, 'Special Illustration Rare': 180, 'Hyper Rare': 120 }[c.rarity] ?? 6;
-  let h = 0; for (const ch of c.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0; const f = 0.7 + (h % 100) / 100;
-  const age = Math.max(0, 2026 - parseInt(c.set.date, 10)); const k = { NM: 1, SP: .8, MP: .6, HP: .4, D: .25 }[cond];
-  const mid = base * f * (1 + age * .08) * k * 5.6; return [mid * .7, mid, mid * 1.6];
+/* ======================= Preço médio de referência ======================= */
+// /api/precos devolve o preço médio em reais (TCGplayer ou Cardmarket via pokemontcg.io, convertido pela cotação do dia).
+// Fica guardado 12 h no aparelho; sem servidor (ex.: protótipo), o app só mostra o link da Liga.
+const PRECO_TTL = 12 * 3600e3;
+const PRECO = { mem: store.get('precos', {}), cambio: store.get('precos-cambio', null), pedidos: new Set(), falhou: false };
+const VARIANTE_PT = { normal: 'normal', holofoil: 'holo', reverseHolofoil: 'reverse holo', unlimitedHolofoil: 'holo', unlimited: 'normal', '1stEditionHolofoil': '1ª edição holo', '1stEditionNormal': '1ª edição', '1stEdition': '1ª edição' };
+const brl = v => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: v >= 100 ? 0 : 2, maximumFractionDigits: v >= 100 ? 0 : 2 });
+const precoDe = id => PRECO.mem[id]?.p ?? null; // { medio, menor, maior, fonte, variante, em } ou null (sem preço na fonte)
+const precoSabido = id => !!PRECO.mem[id];
+const mostrarPrecos = () => store.get('binder-precos', true) !== false;
+async function carregarPrecos(ids) {
+  const falta = [...new Set(ids)].filter(id => !PRECO.pedidos.has(id) && !(PRECO.mem[id] && Date.now() - PRECO.mem[id].t < PRECO_TTL)).sort();
+  if (!falta.length) return false;
+  falta.forEach(id => PRECO.pedidos.add(id));
+  let mudou = false;
+  for (let i = 0; i < falta.length; i += 90) {
+    const lote = falta.slice(i, i + 90);
+    try {
+      const r = await fetch(`${window.CARTASCAN_API || ''}/api/precos?ids=${encodeURIComponent(lote.join(','))}`, { credentials: 'omit' });
+      if (!r.ok) throw new Error(String(r.status));
+      const j = await r.json(), t = Date.now();
+      for (const id of lote) if (id in (j.cartas || {})) { PRECO.mem[id] = { t, p: j.cartas[id] }; mudou = true; }
+      if (j.cambio) PRECO.cambio = j.cambio;
+      PRECO.falhou = false;
+    } catch (e) { PRECO.falhou = true; mudou = true; diag('preços indisponíveis', String(e.message || e)); }
+  }
+  const ks = Object.keys(PRECO.mem); if (ks.length > 3000) ks.sort((a, b) => PRECO.mem[a].t - PRECO.mem[b].t).slice(0, ks.length - 3000).forEach(k => delete PRECO.mem[k]);
+  store.set('precos', PRECO.mem); store.set('precos-cambio', PRECO.cambio);
+  return mudou;
+}
+function somaPrecos(ids) { let total = 0, com = 0; for (const id of ids) { const p = precoDe(id); if (p) { total += p.medio; com++; } } return { total, com, n: ids.length }; }
+function notaPreco(p) {
+  const fonte = p.fonte === 'tcgplayer' ? 'TCGplayer, média das vendas recentes' : 'Cardmarket, média de 30 dias';
+  const v = p.variante && VARIANTE_PT[p.variante] ? `, versão ${VARIANTE_PT[p.variante]}` : '';
+  return `${fonte}${v}${p.em ? `, dados de ${fmtDate(p.em.replaceAll('-', '/'))}` : ''}`;
+}
+function notaCambio() {
+  const c = PRECO.cambio; if (!c) return '';
+  const k = v => v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return c.fonte === 'reserva' ? 'Cotação do dia indisponível: usando US$ 1 = R$ ' + k(c.USD) + ' e € 1 = R$ ' + k(c.EUR) + ' (aproximado).' : `Cotação: US$ 1 = R$ ${k(c.USD)} · € 1 = R$ ${k(c.EUR)} (${c.fonte}).`;
 }
 async function showResult(id, warpedCanvas, notes = []) {
   const R = $('#result'); R.replaceChildren(); R.hidden = false;
@@ -923,16 +968,19 @@ async function showResult(id, warpedCanvas, notes = []) {
       stats);
   }
 
-  // Mercado
-  const condSel = el('select', { id: 'cond', style: 'font:inherit;padding:8px 12px;border-radius:10px;border:3px solid var(--edge);background:#fffdf0;color:var(--ink)' });
-  [['NM', 'Praticamente nova (NM)'], ['SP', 'Pouco jogada (SP)'], ['MP', 'Moderadamente jogada (MP)'], ['HP', 'Muito jogada (HP)'], ['D', 'Danificada (D)']].forEach(([v, t]) => condSel.append(el('option', { value: v, text: t })));
-  const prices = el('div', { class: 'prices' });
-  const fill = () => { const p = mockPrice(c, condSel.value).map(v => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })); prices.replaceChildren(...['Menor', 'Médio', 'Maior'].map((l, i) => el('div', {}, el('b', { text: p[i] }), el('span', { text: l })))); };
-  condSel.onchange = fill; fill();
-  R.append(el('h3', { text: 'Mercado' }),
-    el('a', { class: 'btn primary', href: ligaURL(c), target: '_blank', rel: 'noopener' }, 'Ver preços reais na Liga Pokémon ↗'),
-    el('div', { class: 'mockbox' }, el('span', { class: 'mockbadge', text: 'Dados fictícios · layout do módulo de preços' }), el('label', { class: 'small', for: 'cond', text: 'Estado da carta' }), condSel, prices,
-      el('p', { class: 'small muted', text: 'A Liga Pokémon não tem API pública. Para valores reais no app, será preciso uma parceria com a Liga ou outra fonte de preços com API.' })));
+  // Mercado: preço médio de referência (em reais) + busca na Liga Pokémon para comparar no Brasil
+  const prices = el('div', { class: 'prices' }), pnota = el('p', { class: 'preco-nota', text: 'Buscando o preço médio…' });
+  const fillPreco = () => {
+    const p = precoDe(c.id);
+    if (!precoSabido(c.id)) { prices.hidden = true; pnota.textContent = PRECO.falhou ? 'Não consegui buscar o preço agora. Confira na Liga Pokémon.' : 'Buscando o preço médio…'; return; }
+    if (!p) { prices.hidden = true; pnota.textContent = 'Esta carta não tem preço na base internacional (TCGplayer/Cardmarket). Confira na Liga Pokémon.'; return; }
+    prices.hidden = false;
+    prices.replaceChildren(...[[p.menor, 'Menor anúncio'], [p.medio, 'Preço médio'], [p.maior, 'Maior anúncio']].map(([v, l]) => el('div', {}, el('b', { text: v ? brl(v) : '—' }), el('span', { text: l }))));
+    pnota.textContent = `Referência internacional (${notaPreco(p)}), convertida para reais. ${notaCambio()} No Brasil o preço pode ser outro.`;
+  };
+  fillPreco(); carregarPrecos([c.id]).then(fillPreco);
+  R.append(el('h3', { text: 'Mercado' }), el('div', { class: 'preco-box' }, prices, pnota),
+    el('a', { class: 'btn primary', href: ligaURL(c), target: '_blank', rel: 'noopener' }, 'Comparar na Liga Pokémon ↗'));
 
   // Ações: escolher se o binder mostra a imagem oficial ou a foto enviada
   const hasOfficial = !!(det.img && /^https:\/\//.test(det.img));
@@ -1048,12 +1096,14 @@ function renderColl() {
   document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.cv === BV.view)));
   const items = collItems(), b = getBinder();
   renderAll(items, b); renderBinder(items, b);
+  if (mostrarPrecos() && items.length) carregarPrecos(items.map(x => x.id)).then(m => { if (m) renderColl(); });
 }
 
 function renderAll(items, b) {
   const counts = {}; items.forEach(x => counts[x.id] = (counts[x.id] || 0) + 1);
   const sets = new Set(items.map(x => x.c.set.id)), inB = new Set(b.slots);
   $('#coll-sum').replaceChildren(...[[items.length, 'cartas'], [b.slots.length + '/' + BINDER_MAX, 'no binder'], [sets.size, 'coleções']].map(([n, l]) => el('div', {}, el('b', { text: String(n) }), el('span', { text: l }))));
+  if (mostrarPrecos() && items.length) { const s = somaPrecos(items.map(x => x.id)); if (s.com) $('#coll-sum').append(el('div', { class: 'valor' }, el('b', { text: brl(s.total) }), el('span', { text: `valor estimado${s.com < s.n ? ` · ${s.com} de ${s.n} cartas com preço` : ''}` }))); }
   const L = $('#coll-list'); L.replaceChildren();
   if (!items.length) { L.append(el('div', { class: 'panel' }, el('p', { class: 'muted', text: 'Nenhuma carta salva ainda. Escaneie uma carta e toque em “Salvar na coleção”.' }))); return; }
   const full = b.slots.length >= BINDER_MAX;
@@ -1065,7 +1115,8 @@ function renderAll(items, b) {
     if (!on && full) bd.disabled = true;
     bd.onclick = () => { if (on) binderRemove(x.ts); else binderAdd(x.ts); renderColl(); };
     L.append(el('div', { class: 'citem' }, x.img || imgMode(x) === 'o' ? cardFace(x, 72) : el('div', { class: 'ph' }, dexSprite(x.c, 72)),
-      el('div', { style: 'min-width:0' }, el('b', { text: x.c.name }), counts[x.id] > 1 ? el('span', { class: 'chip', style: 'margin-left:6px', text: `×${counts[x.id]}` }) : null, el('div', { class: 'small muted mono', text: `${numLabel(x.c.number, x.c.set)} · ${x.c.set.name}` })),
+      el('div', { style: 'min-width:0' }, el('b', { text: x.c.name }), counts[x.id] > 1 ? el('span', { class: 'chip', style: 'margin-left:6px', text: `×${counts[x.id]}` }) : null, el('div', { class: 'small muted mono', text: `${numLabel(x.c.number, x.c.set)} · ${x.c.set.name}` }),
+        mostrarPrecos() && precoDe(x.id) ? el('div', { class: 'pr', text: brl(precoDe(x.id).medio) }) : null),
       bd, del));
   });
 }
@@ -1098,7 +1149,8 @@ function dragSticker(node, i) {
 
 function renderBinder(items, b) {
   const byTs = new Map(items.map(x => [x.ts, x]));
-  $('#bd-count').textContent = `${b.slots.length} de ${BINDER_MAX} espaços usados · ${BINDER_PAGES} páginas de 3×3`;
+  const idsBinder = b.slots.map(ts => byTs.get(ts)?.id).filter(Boolean), somaB = somaPrecos(idsBinder);
+  $('#bd-count').textContent = `${b.slots.length} de ${BINDER_MAX} espaços usados · ${BINDER_PAGES} páginas de 3×3${mostrarPrecos() && somaB.com ? ` · valor estimado ${brl(somaB.total)}` : ''}`;
   $('#bd-cover-actions').hidden = BV.edit; $('#bd-editor').hidden = !BV.edit;
   $('#bd-cover-view').hidden = BV.open; $('#bd-pages').hidden = !BV.open;
   renderCover(b);
@@ -1115,7 +1167,8 @@ function renderBinder(items, b) {
     const gi = BV.page * PER_PAGE + k, ts = b.slots[gi], x = ts != null ? byTs.get(ts) : null;
     if (!x) { G.append(el('div', { class: 'pocket empty', 'aria-label': `Espaço ${k + 1} vazio` })); continue; }
     const p = el('button', { class: `pocket${BV.sel === gi ? ' sel' : ''}`, type: 'button', 'aria-label': `${x.c.name}, ${numLabel(x.c.number, x.c.set)}`, 'aria-pressed': String(BV.sel === gi) },
-      cardFace(x, 64));
+      cardFace(x, 64), mostrarPrecos() && precoDe(x.id) ? el('span', { class: 'tag-preco', 'aria-hidden': 'true', text: brl(precoDe(x.id).medio) }) : null);
+    if (mostrarPrecos() && precoDe(x.id)) p.setAttribute('aria-label', `${x.c.name}, ${numLabel(x.c.number, x.c.set)}, preço médio ${brl(precoDe(x.id).medio)}`);
     p.onclick = () => { BV.sel = BV.sel === gi ? -1 : gi; renderColl(); };
     G.append(p);
   }
@@ -1135,8 +1188,25 @@ function renderBinder(items, b) {
     prev.onclick = () => mv(-1); next.onclick = () => mv(1); out.onclick = () => { binderRemove(b.slots[gi]); BV.sel = -1; renderColl(); };
     const mode = imgMode(x), sw = el('button', { class: 'btn', type: 'button', text: mode === 'f' ? 'Usar imagem oficial' : 'Usar minha foto' });
     sw.onclick = () => setImgMode(x.ts, mode === 'f' ? 'o' : 'f');
-    T.append(el('div', { class: 'who', text: x.c.name }), el('div', { class: 'small muted mono', text: `${numLabel(x.c.number, x.c.set)} · ${x.c.set.name} · espaço ${gi % PER_PAGE + 1} da página ${Math.floor(gi / PER_PAGE) + 1}` }), el('div', { class: 'row' }, prev, next, out, x.img ? sw : null));
+    const pp = precoDe(x.id);
+    T.append(el('div', { class: 'who', text: x.c.name }), el('div', { class: 'small muted mono', text: `${numLabel(x.c.number, x.c.set)} · ${x.c.set.name} · espaço ${gi % PER_PAGE + 1} da página ${Math.floor(gi / PER_PAGE) + 1}` }),
+      mostrarPrecos() && precoSabido(x.id) ? el('p', { class: 'small', text: pp ? `Preço médio: ${brl(pp.medio)}${pp.menor ? ` (menor anúncio ${brl(pp.menor)})` : ''} · ${notaPreco(pp)}.` : 'Sem preço na base internacional para esta carta.' }) : null,
+      el('div', { class: 'row' }, prev, next, out, x.img ? sw : null, el('a', { class: 'btn', href: ligaURL(x.c), target: '_blank', rel: 'noopener' }, 'Ver na Liga ↗')));
   } else if (!b.slots.length) T.append(el('p', { class: 'small muted', text: 'O binder está vazio. Salve cartas pelo scanner ou toque em “+ Binder” em “Todas as cartas”.' }));
+  renderValor(b.slots.slice(BV.page * PER_PAGE, BV.page * PER_PAGE + PER_PAGE).map(ts => byTs.get(ts)?.id).filter(Boolean), idsBinder);
+}
+// Painel "Valor estimado": soma dos preços médios da página e do binder inteiro, com botão para esconder os preços
+function renderValor(idsPag, idsBinder) {
+  const V = $('#bd-valor'); V.replaceChildren();
+  const tg = el('button', { class: 'btn', type: 'button', 'aria-pressed': String(mostrarPrecos()), text: mostrarPrecos() ? 'Esconder preços' : 'Mostrar preços médios' });
+  tg.onclick = () => { store.set('binder-precos', !mostrarPrecos()); renderColl(); };
+  if (!mostrarPrecos() || !idsBinder.length) { V.append(el('div', { class: 'row' }, tg)); return; }
+  const pag = somaPrecos(idsPag), tot = somaPrecos(idsBinder), carregando = idsBinder.some(id => !precoSabido(id)) && !PRECO.falhou;
+  V.append(el('div', { class: 'tot' }, el('span', { text: 'Esta página' }), el('b', { text: pag.com ? brl(pag.total) : '—' })),
+    el('div', { class: 'tot' }, el('span', { text: 'Binder inteiro' }), el('b', { text: tot.com ? brl(tot.total) : '—' })),
+    el('p', { class: 'preco-nota', text: carregando ? 'Buscando preços…' : PRECO.falhou && !tot.com ? 'Não consegui buscar os preços agora. Tente de novo mais tarde.'
+      : `Soma dos preços médios de referência${tot.com < tot.n ? ` (${tot.com} de ${tot.n} cartas têm preço; as outras não entram)` : ''}. Valores internacionais (TCGplayer ou Cardmarket) convertidos para reais. ${notaCambio()} Para vender no Brasil, compare na Liga Pokémon.` }),
+    el('div', { class: 'row' }, tg));
 }
 function goPage(pg) { if (pg < 0 || pg >= BINDER_PAGES || pg === BV.page) return; const dx = pg > BV.page ? '24px' : '-24px'; BV.page = pg; BV.sel = -1; renderColl(); const g = $('#bd-grid'); g.style.setProperty('--dx', dx); g.classList.remove('turn'); void g.offsetWidth; g.classList.add('turn'); }
 

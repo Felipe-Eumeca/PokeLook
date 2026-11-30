@@ -50,3 +50,9 @@ test('proxy de imagem recusa hosts de fora', async () => {
   assert.equal((await call('GET', '/api/img?u=' + encodeURIComponent('http://images.pokemontcg.io/a.png'))).status, 400);
 });
 test.after(() => srv.close());
+
+test('preços: recusa lista inválida', async () => {
+  assert.equal((await call('GET', '/api/precos')).status, 400);
+  assert.equal((await call('GET', '/api/precos?ids=../etc')).status, 400);
+  assert.equal((await call('GET', '/api/precos?ids=' + Array.from({ length: 101 }, (_, i) => 'a' + i).join(','))).status, 400);
+});
