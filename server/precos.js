@@ -4,7 +4,7 @@
 // publica para cada carta (mesmos ids da nossa base):
 //   1º TCGplayer (EUA, dólar): "market" = média das vendas recentes; menor e maior anúncio.
 //   2º Cardmarket (Europa, euro): média de 30 dias (ou tendência), se o TCGplayer não tiver a carta.
-// O valor é convertido para real pela cotação do dia (AwesomeAPI; Frankfurter/BCE como reserva).
+// O valor é convertido para real pela cotação do dia (Frankfurter, taxa de referência do BCE; AwesomeAPI como reserva).
 // É uma referência internacional: o preço de venda no Brasil pode ser diferente.
 
 const H = 3600_000;
@@ -58,15 +58,15 @@ export function criarPrecos({ fetch: f = globalThis.fetch, apiKey = '' } = {}) {
 
   async function buscarCambio() {
     try {
-      const j = await json('https://economia.awesomeapi.com.br/json/last/USD-BRL,EUR-BRL');
-      const USD = +j?.USDBRL?.bid, EUR = +j?.EURBRL?.bid;
-      if (USD > 0 && EUR > 0) return { USD, EUR, fonte: 'AwesomeAPI', em: new Date().toISOString().slice(0, 10) };
-    } catch (e) { console.warn('[precos] câmbio AwesomeAPI:', e.message); }
-    try {
       const j = await json('https://api.frankfurter.app/latest?from=BRL&to=USD,EUR');
       const USD = 1 / +j?.rates?.USD, EUR = 1 / +j?.rates?.EUR;
       if (USD > 0 && EUR > 0 && Number.isFinite(USD) && Number.isFinite(EUR)) return { USD: Math.round(USD * 1e4) / 1e4, EUR: Math.round(EUR * 1e4) / 1e4, fonte: 'Frankfurter (BCE)', em: j.date || null };
     } catch (e) { console.warn('[precos] câmbio Frankfurter:', e.message); }
+    try {
+      const j = await json('https://economia.awesomeapi.com.br/json/last/USD-BRL,EUR-BRL');
+      const USD = +j?.USDBRL?.bid, EUR = +j?.EURBRL?.bid;
+      if (USD > 0 && EUR > 0) return { USD, EUR, fonte: 'AwesomeAPI', em: new Date().toISOString().slice(0, 10) };
+    } catch (e) { console.warn('[precos] câmbio AwesomeAPI:', e.message); }
     return null;
   }
 

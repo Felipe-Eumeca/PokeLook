@@ -16,7 +16,7 @@ function falsoFetch({ cambioFalha = false, cartasFalha = false } = {}) {
     chamadas.push(url);
     const ok = body => ({ ok: true, status: 200, json: async () => body });
     if (url.includes('awesomeapi')) return cambioFalha ? { ok: false, status: 429 } : ok({ USDBRL: { bid: '5.00' }, EURBRL: { bid: '6.00' } });
-    if (url.includes('frankfurter')) return cambioFalha ? { ok: false, status: 500 } : ok({});
+    if (url.includes('frankfurter')) return cambioFalha ? { ok: false, status: 500 } : ok({ date: '2026-11-30', rates: { USD: 0.2, EUR: 1 / 6 } });
     if (url.includes('pokemontcg')) {
       if (cartasFalha) return { ok: false, status: 504 };
       const q = decodeURIComponent(new URL(url).searchParams.get('q'));
@@ -45,7 +45,7 @@ test('converte para reais e guarda em cache', async () => {
   assert.deepEqual(r.cartas['base1-4'], { medio: 4773.25, menor: 2499.95, maior: 17495.5, original: { moeda: 'USD', medio: 954.65 }, fonte: 'tcgplayer', variante: 'holofoil', em: '2026-10-15' });
   assert.equal(r.cartas['xy1-1'].medio, 3); // 0,50 € × 6
   assert.equal(r.cartas['sm1-1'], null); assert.equal(r.cartas['nao-existe'], null);
-  assert.equal(r.cambio.fonte, 'AwesomeAPI'); assert.deepEqual(r.faltaram, []);
+  assert.equal(r.cambio.fonte, 'Frankfurter (BCE)'); assert.deepEqual(r.faltaram, []);
   const n = chamadas.length;
   await m.precos(['sv1-1', 'base1-4']);
   assert.equal(chamadas.length, n, 'segunda consulta sai do cache');
