@@ -913,7 +913,7 @@ const ligaURL = c => `https://www.ligapokemon.com.br/?view=cards/search&card=${e
 // /api/precos devolve o preço médio em reais (TCGplayer ou Cardmarket via pokemontcg.io, convertido pela cotação do dia).
 // Fica guardado 12 h no aparelho; sem servidor (ex.: protótipo), o app só mostra o link da Liga.
 const PRECO_TTL = 12 * 3600e3;
-const PRECO = { mem: store.get('precos', {}), cambio: store.get('precos-cambio', null), pedidos: new Set(), falhou: false };
+const PRECO = { mem: store.get('precos', {}), cambio: store.get('precos-cambio', null), pedidos: new Set(), falhou: false, tentativas: 0 };
 const VARIANTE_PT = { normal: 'normal', holofoil: 'holo', reverseHolofoil: 'reverse holo', unlimitedHolofoil: 'holo', unlimited: 'normal', '1stEditionHolofoil': '1ª edição holo', '1stEditionNormal': '1ª edição', '1stEdition': '1ª edição' };
 const brl = v => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: v >= 100 ? 0 : 2, maximumFractionDigits: v >= 100 ? 0 : 2 });
 const precoDe = id => PRECO.mem[id]?.p ?? null; // { medio, menor, maior, fonte, variante, em } ou null (sem preço na fonte)
@@ -933,6 +933,12 @@ async function carregarPrecos(ids) {
       for (const id of lote) if (id in (j.cartas || {})) { PRECO.mem[id] = { t, p: j.cartas[id] }; mudou = true; }
       if (j.cambio) PRECO.cambio = j.cambio;
       PRECO.falhou = false;
+      // A fonte às vezes não responde algumas cartas: tenta de novo daqui a pouco (até 3 vezes por visita)
+      const faltaram = (j.faltaram || []).filter(id => !PRECO.mem[id]);
+      if (faltaram.length) {
+        if (PRECO.tentativas++ < 3) setTimeout(() => { faltaram.forEach(id => PRECO.pedidos.delete(id)); window.dispatchEvent(new Event('pokelook:precos')); }, 8000 * PRECO.tentativas);
+        else { PRECO.falhou = true; mudou = true; }
+      }
     } catch (e) { PRECO.falhou = true; mudou = true; diag('preços indisponíveis', String(e.message || e)); }
   }
   const ks = Object.keys(PRECO.mem); if (ks.length > 3000) ks.sort((a, b) => PRECO.mem[a].t - PRECO.mem[b].t).slice(0, ks.length - 3000).forEach(k => delete PRECO.mem[k]);
@@ -1045,7 +1051,8 @@ async function showResult(id, warpedCanvas, notes = []) {
     prices.replaceChildren(...[[p.menor, 'Menor anúncio'], [p.medio, 'Preço médio'], [p.maior, 'Maior anúncio']].map(([v, l]) => el('div', {}, el('b', { text: v ? brl(v) : '—' }), el('span', { text: l }))));
     pnota.textContent = `Referência internacional (${notaPreco(p)}), convertida para reais. ${notaCambio()} No Brasil o preço pode ser outro.`;
   };
-  fillPreco(); carregarPrecos([c.id]).then(fillPreco);
+  const aoRetentar = () => { if (!pnota.isConnected) return window.removeEventListener('pokelook:precos', aoRetentar); carregarPrecos([c.id]).then(fillPreco); };
+  fillPreco(); carregarPrecos([c.id]).then(fillPreco); window.addEventListener('pokelook:precos', aoRetentar);
   R.append(el('h3', { text: 'Mercado' }), el('div', { class: 'preco-box' }, prices, pnota),
     el('a', { class: 'btn primary', href: ligaURL(c), target: '_blank', rel: 'noopener' }, 'Comparar na Liga Pokémon ↗'));
 
@@ -1277,6 +1284,7 @@ function renderValor(idsPag, idsBinder) {
 }
 function goPage(pg) { if (pg < 0 || pg >= BINDER_PAGES || pg === BV.page) return; const dx = pg > BV.page ? '24px' : '-24px'; BV.page = pg; BV.sel = -1; renderColl(); const g = $('#bd-grid'); g.style.setProperty('--dx', dx); g.classList.remove('turn'); void g.offsetWidth; g.classList.add('turn'); }
 
+window.addEventListener('pokelook:precos', () => { if (!$('#view-coll').hidden) renderColl(); });
 (function setupBinder() {
   document.querySelectorAll('.seg button').forEach(x => x.onclick = () => { BV.view = x.dataset.cv; renderColl(); });
   $('#bd-prev').innerHTML = ARROW_L; $('#bd-next').innerHTML = ARROW_R;

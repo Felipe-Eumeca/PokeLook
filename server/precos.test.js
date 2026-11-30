@@ -10,7 +10,7 @@ const CARTAS = {
   'sm1-1': { id: 'sm1-1' },
 };
 
-function falsoFetch({ cambioFalha = false, cartasFalha = false } = {}) {
+function falsoFetch({ cambioFalha = false, cartasFalha = false, buscaFalha = false } = {}) {
   const chamadas = [];
   const f = async url => {
     chamadas.push(url);
@@ -19,6 +19,9 @@ function falsoFetch({ cambioFalha = false, cartasFalha = false } = {}) {
     if (url.includes('frankfurter')) return cambioFalha ? { ok: false, status: 500 } : ok({ date: '2026-11-30', rates: { USD: 0.2, EUR: 1 / 6 } });
     if (url.includes('pokemontcg')) {
       if (cartasFalha) return { ok: false, status: 504 };
+      const um = new URL(url).pathname.match(/^\/v2\/cards\/(.+)$/);
+      if (um) { const c = CARTAS[decodeURIComponent(um[1])]; return c ? ok({ data: c }) : { ok: false, status: 404 }; }
+      if (buscaFalha) return { ok: false, status: 500 };
       const q = decodeURIComponent(new URL(url).searchParams.get('q'));
       const ids = [...q.matchAll(/id:"([^"]+)"/g)].map(m => m[1]);
       return ok({ data: ids.map(id => CARTAS[id]).filter(Boolean) });
@@ -62,4 +65,12 @@ test('divide pedidos grandes em lotes', async () => {
   const ids = Array.from({ length: 90 }, (_, i) => `sv1-${i + 1}`);
   await criarPrecos({ fetch: f }).precos(ids);
   assert.equal(chamadas.filter(u => u.includes('pokemontcg')).length, 3);
+});
+
+test('se a busca em lote falha, busca carta por carta', async () => {
+  const { f, chamadas } = falsoFetch({ buscaFalha: true });
+  const r = await criarPrecos({ fetch: f }).precos(['base1-4', 'sv1-1', 'nao-existe']);
+  assert.equal(r.cartas['base1-4'].medio, 4773.25); assert.equal(r.cartas['sv1-1'].variante, 'normal');
+  assert.equal(r.cartas['nao-existe'], null, '404 vira carta sem preço'); assert.deepEqual(r.faltaram, []);
+  assert.equal(chamadas.filter(u => /\/v2\/cards\//.test(u)).length, 3);
 });
