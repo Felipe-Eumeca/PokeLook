@@ -70,7 +70,16 @@
     document.body.appendChild(dlg);
     renderBotao();
   }
+  // Avisa o resto do app (ex.: aba Treinadores) quando a pessoa entra ou sai.
+  let ultimoLogado = null;
+  function avisarConta() {
+    const ativo = !!estado.config;
+    if (ultimoLogado === estado.logado + ':' + ativo) return;
+    ultimoLogado = estado.logado + ':' + ativo;
+    window.dispatchEvent(new CustomEvent('pokelook:conta', { detail: { logado: estado.logado, loginDisponivel: ativo } }));
+  }
   function renderBotao() {
+    avisarConta();
     const p = estado.logado && estado.perfil;
     btn.innerHTML = p?.foto ? `<img alt="" referrerpolicy="no-referrer" src="${esc(p.foto)}"><span class="dot"></span>` : icone + (estado.logado ? '<span class="dot"></span>' : '');
     btn.setAttribute('aria-label', estado.logado ? `Conta de ${p?.nome || 'usuário'}` : 'Entrar ou criar conta');
@@ -88,7 +97,7 @@
       const v = estado.config.politicaVersao;
       dlg.innerHTML = `<div class="conta-in">${cab('Entrar')}
         <p>Entrar é opcional. Com conta, sua coleção e seu binder ficam guardados no servidor e aparecem em qualquer aparelho. Sem conta, tudo fica só neste navegador.</p>
-        <p class="small">Guardamos só um código que identifica sua conta (sem e-mail, nome ou foto), a data do seu aceite e a lista das suas cartas. As fotos que você tira nunca saem do aparelho.</p>
+        <p class="small">Guardamos só um código que identifica sua conta (sem e-mail, nome ou foto), a data do seu aceite e a lista das suas cartas. As fotos que você tira nunca saem do aparelho. Seu binder só fica visível para outras pessoas se você criar um perfil público na aba Treinadores.</p>
         <label class="conta-ok"><input type="checkbox" id="c-pol"> <span>Li e concordo com a <a href="${POLITICA_URL}" target="_blank" rel="noopener">Política de Privacidade</a> (versão ${esc(v)}).</span></label>
         <label class="conta-ok"><input type="checkbox" id="c-idade"> <span>Tenho 18 anos ou mais. Se tenho menos, meu pai, mãe ou responsável leu a política e autorizou.</span></label>
         <div class="conta-g" id="c-g" aria-live="polite"></div>
@@ -111,7 +120,7 @@
         </div>
         <hr>
         ${estado.confirmarExclusao ? `
-          <p><b>Excluir a conta apaga do servidor tudo o que é seu</b>: o registro do aceite e a coleção sincronizada. Isso não pode ser desfeito. A coleção salva neste aparelho continua aqui.</p>
+          <p><b>Excluir a conta apaga do servidor tudo o que é seu</b>: o registro do aceite, a coleção sincronizada e o seu perfil de treinador. Isso não pode ser desfeito. A coleção salva neste aparelho continua aqui.</p>
           <div class="conta-acoes"><button class="btn perigo" type="button" data-a="excluir-sim">Sim, excluir minha conta</button><button class="btn" type="button" data-a="excluir-nao">Cancelar</button></div>`
         : `<button class="btn perigo" type="button" data-a="excluir">Excluir conta e dados</button>`}
         <p class="small">Para tirar também a permissão dada ao Google, acesse <a href="https://myaccount.google.com/connections" target="_blank" rel="noopener">myaccount.google.com/connections</a>. Mais detalhes na <a href="${POLITICA_URL}" target="_blank" rel="noopener">Política de Privacidade</a>.</p></div>`;
@@ -243,7 +252,13 @@
       }
       estado.logado = true; renderBotao();
       sincronizar();
-    } catch { if (estado.perfil) sair('Sua sessão terminou. Entre de novo para sincronizar.'); }
+    } catch { if (estado.perfil) sair('Sua sessão terminou. Entre de novo para sincronizar.'); else avisarConta(); }
   }
+  window.PokeLookConta = {
+    get logado() { return estado.logado; },
+    get loginDisponivel() { return !!estado.config; },
+    abrir() { estado.confirmarExclusao = false; render(); if (!dlg.open) dlg.showModal(); },
+    api,
+  };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
 })();

@@ -23,6 +23,7 @@ O site chama sempre `/api/...` no próprio domínio; o `vercel.json` manda essas
 - O servidor guarda só um pseudônimo (HMAC do identificador Google), a versão/data do aceite e a coleção (ids das cartas + binder). Sem e-mail, nome ou foto.
 - O script do Google só carrega depois do aceite da política e da confirmação de idade.
 - "Baixar meus dados" (JSON) e "Excluir conta e dados" ficam no ícone de conta.
+- Perfil de treinador (aba Treinadores): nome único e binder público **opcional** (vem desligado). A API pública (`GET /api/treinadores?q=` e `GET /api/treinadores/:nome`) devolve só nome, capa e códigos das cartas do binder; nada de pseudônimo, datas, fotos ou cartas fora do binder. Link direto: `/#treinador/nome`.
 - Ao mudar a política, troque `POLITICA_VERSAO` em `server/server.js` e a versão em `web/privacidade.html`: o app pede novo aceite.
 - **Não troque o `SESSION_SECRET` depois de ter usuários**: o pseudônimo depende dele, e as contas existentes ficariam órfãs.
 

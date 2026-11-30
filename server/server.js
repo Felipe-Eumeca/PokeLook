@@ -2,6 +2,7 @@
 // - Login com Google (verifica o ID token e abre uma sessão própria em cookie httpOnly)
 // - Guarda a coleção do usuário (cartas + binder) num banco Parse do Back4app
 // - Exportar e excluir conta (LGPD, art. 18)
+// - Perfil de treinador (opcional): nome de usuário único e binder público, que outras pessoas podem buscar e ver
 // - Proxy com cache das imagens oficiais das cartas (mesma origem → o app pode ler os pixels)
 //
 // O site na Vercel repassa /api/* para cá (vercel.json), então para o navegador tudo é o mesmo domínio.
@@ -20,7 +21,7 @@ const {
   NODE_ENV = 'production',
 } = process.env;
 
-export const POLITICA_VERSAO = '2026-11-25';
+export const POLITICA_VERSAO = '2026-11-30';
 const SESSAO_DIAS = 30;
 const LIMITE_COLECAO = 120 * 1024; // bytes de JSON (o Parse aceita até 128 KB por objeto)
 const PROD = NODE_ENV === 'production';
@@ -130,6 +131,7 @@ app.post('/api/auth/google', exigeCabecalho, async (req, res) => {
       consentimento: { versao: POLITICA_VERSAO, em: agora },
       colecao: u?.colecao ?? null,
       colecaoAtualizadaEm: u?.colecaoAtualizadaEm ?? null,
+      perfil: u?.perfil ?? null,
     });
     res.cookie('pokelook_sessao', criarToken(uid), opcoesCookie);
     // Nome e foto vão só para o navegador mostrar; não são gravados no banco.
@@ -166,6 +168,63 @@ app.put('/api/colecao', exigeCabecalho, exigeLogin, async (req, res) => {
   await db.salvar(req.uid, { ...u, colecao: c, colecaoAtualizadaEm: atualizadaEm });
   res.json({ ok: true, atualizadaEm });
 });
+
+/* ---------------- Perfil de treinador e binders públicos ---------------- */
+// Nome de treinador: 3 a 20 caracteres, minúsculas, números e _, começando por letra. Único.
+// O binder só fica visível para outras pessoas se o dono marcar "público" (vem desligado).
+// Quem vê um binder público recebe só a capa e os códigos das cartas, na ordem das páginas:
+// nada de pseudônimo, datas, fotos ou cartas fora do binder.
+const RE_USUARIO = /^[a-z][a-z0-9_]{2,19}$/;
+const RESERVADOS = new Set(['admin', 'administrador', 'pokelook', 'suporte', 'moderador', 'moderacao', 'oficial', 'root', 'sistema', 'api', 'null', 'undefined', 'anonimo', 'treinador', 'treinadores']);
+const normUsuario = v => String(v ?? '').trim().replace(/^@/, '').toLowerCase();
+// Express 4 não pega erros de funções async: repassa para o tratador de erros no fim do arquivo.
+const seguro = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+const perfilPublico = p => (p ? { usuario: p.usuario, publico: !!p.publico, publicoDesde: p.publicoDesde ?? null } : null);
+
+app.get('/api/perfil', exigeLogin, seguro(async (req, res) => {
+  const u = await db.obter(req.uid);
+  if (!u) return res.status(401).json({ erro: 'Conta não encontrada.' });
+  res.json({ perfil: perfilPublico(u.perfil) });
+}));
+
+app.put('/api/perfil', exigeCabecalho, exigeLogin, seguro(async (req, res) => {
+  const usuario = normUsuario(req.body?.usuario), publico = req.body?.publico === true;
+  if (!RE_USUARIO.test(usuario)) return res.status(400).json({ erro: 'Use de 3 a 20 caracteres: letras minúsculas sem acento, números ou _, começando por uma letra.' });
+  if (RESERVADOS.has(usuario)) return res.status(409).json({ erro: 'Esse nome é reservado. Escolha outro.' });
+  const u = await db.obter(req.uid);
+  if (!u) return res.status(401).json({ erro: 'Conta não encontrada.' });
+  if (u.perfil?.usuario !== usuario) {
+    const dono = await db.uidDoUsuario(usuario);
+    if (dono && dono !== req.uid) return res.status(409).json({ erro: 'Esse nome de treinador já está em uso. Escolha outro.' });
+  }
+  const agora = new Date().toISOString();
+  // publicoDesde registra quando a pessoa ativou o perfil público (prova do consentimento).
+  const perfil = { usuario, publico, publicoDesde: publico ? (u.perfil?.publico && u.perfil?.publicoDesde) || agora : null, atualizadoEm: agora };
+  await db.salvar(req.uid, { ...u, perfil });
+  res.json({ ok: true, perfil: perfilPublico(perfil) });
+}));
+
+// Busca: só perfis públicos. Sem termo, lista alguns perfis públicos para descobrir.
+app.get('/api/treinadores', async (req, res) => {
+  const q = normUsuario(req.query.q).replace(/[^a-z0-9_]/g, '').slice(0, 20);
+  res.set('Cache-Control', 'no-store');
+  try { res.json({ treinadores: await db.buscarPublicos(q, 20) }); }
+  catch (e) { console.error('busca', e.message); res.status(502).json({ erro: 'Não consegui buscar agora. Tente de novo.' }); }
+});
+
+app.get('/api/treinadores/:usuario', seguro(async (req, res) => {
+  const usuario = normUsuario(req.params.usuario);
+  res.set('Cache-Control', 'no-store');
+  const naoAchou = () => res.status(404).json({ erro: 'Treinador não encontrado ou com o binder privado.' });
+  if (!RE_USUARIO.test(usuario)) return naoAchou();
+  const uid = await db.uidDoUsuario(usuario);
+  const u = uid && await db.obter(uid);
+  if (!u?.perfil?.publico || u.perfil.usuario !== usuario) return naoAchou();
+  const c = u.colecao || {}, b = c.binder || {};
+  const porTs = new Map((c.colecao || []).map(x => [x.ts, x.id]));
+  const cartas = (b.slots || []).map(ts => porTs.get(ts)).filter(Boolean).map(id => ({ id }));
+  res.json({ usuario, binder: { name: b.name || '', color: b.color || '#d8453a', stickers: b.stickers || [] }, cartas, atualizadoEm: u.colecaoAtualizadaEm ?? null });
+}));
 
 // Portabilidade / acesso (LGPD art. 18, II e V)
 app.get('/api/conta/exportar', exigeLogin, async (req, res) => {
