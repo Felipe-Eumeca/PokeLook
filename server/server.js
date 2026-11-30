@@ -11,6 +11,7 @@ import cookieParser from 'cookie-parser';
 import crypto from 'node:crypto';
 import { OAuth2Client } from 'google-auth-library';
 import { criarArmazenamento } from './armazenamento.js';
+import { criarPrecos, ID_VALIDO } from './precos.js';
 
 const {
   PORT = 8080,
@@ -29,6 +30,7 @@ if (!SESSION_SECRET) console.warn('[aviso] SESSION_SECRET vazio: usando um segre
 const SEGREDO = SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 const google = new OAuth2Client();
 const db = criarArmazenamento(process.env);
+const mercado = criarPrecos({ apiKey: process.env.POKEMONTCG_API_KEY || '' });
 
 const app = express();
 app.disable('x-powered-by');
@@ -208,6 +210,22 @@ app.get('/api/img', async (req, res) => {
   }
   res.set({ 'Content-Type': item.tipo, 'Cache-Control': 'public, max-age=2592000, immutable' });
   res.send(item.buf);
+});
+
+/* ---------------- Preço médio de referência (em reais) ---------------- */
+// GET /api/precos?ids=base1-4,sv1-1 → { cambio, cartas: { id: { medio, menor, maior, fonte, variante, em } | null }, faltaram }
+// A resposta fica no cache da Vercel por 6 h (o app pede os ids em ordem para reaproveitar).
+app.get('/api/precos', async (req, res) => {
+  const ids = String(req.query.ids || '').split(',').map(s => s.trim()).filter(Boolean);
+  if (!ids.length || ids.length > 100 || !ids.every(id => ID_VALIDO.test(id))) return res.status(400).json({ erro: 'Lista de cartas inválida (até 100 códigos).' });
+  try {
+    const r = await mercado.precos(ids);
+    res.set('Cache-Control', r.faltaram.length ? 'no-store' : 'public, max-age=3600, s-maxage=21600, stale-while-revalidate=86400');
+    res.json(r);
+  } catch (e) {
+    console.error('precos', e.message);
+    res.status(502).json({ erro: 'Não foi possível consultar os preços agora.' });
+  }
 });
 
 /* ---------------- Validação da coleção ---------------- */
